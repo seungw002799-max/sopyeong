@@ -282,6 +282,7 @@
         x.feats.forEach(f => {
           if (r.code && codeOf(f.properties) !== r.code) return;
           if (r.codeRe && !r.codeRe.test(codeOf(f.properties))) return;
+          if (r.minus != null && ROWS[r.minus].codeRe && ROWS[r.minus].codeRe.test(codeOf(f.properties))) return;
           const g = readG(f.geometry); if (!g) return;
           if (ri != null) { const of = read5186(f.geometry); of.set('ri', ri); olf.push(of); }
           const x2 = cut(g, site, senv);
