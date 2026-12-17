@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소규모 환경영향평가 대상 판정</title>
+<link rel="stylesheet" href="vendor/ol.css">
+<link rel="stylesheet" href="style.css?v=20261217a">
+</head>
+<body>
+<header class="top">
+  <div class="brand">소규모 환경영향평가 대상 판정</div>
+  <div class="sub">환경영향평가법 시행령 [별표 4] 대상사업의 종류·규모 기준 (비고 미적용)</div>
+</header>
+<div class="wrap">
+  <aside class="panel">
+    <section class="card">
+      <h2>1. 사업지구 도면</h2>
+      <div id="drop" class="drop">도면 파일을 끌어다 놓거나 <button id="btnPick" class="btn" type="button">파일 선택</button>
+        <div class="hint">dwg, dxf, zip(shp), shp, geojson · 파일은 이 PC 브라우저 안에서만 읽습니다</div>
+        <input type="file" id="file" accept=".dwg,.dxf,.zip,.shp,.geojson,.json" hidden>
+      </div>
+      <div id="siteBox"></div>
+    </section>
+    <section class="card">
+      <h2>2. 사업 성격 <span class="hint">(해당하는 것만 체크)</span></h2>
+      <label class="check"><input type="checkbox" id="qGrass"> 「초지법」 초지조성허가 신청 사업 (8호)</label>
+      <label class="check"><input type="checkbox" id="qSmallRiver"> 관리청이 시행하는 소하천정비사업 (7호 라목)</label>
+      <label class="check"><input type="checkbox" id="qHousing"> 「주택법」 공동주택 (7호 가목 기준 5,000㎡)</label>
+    </section>
+    <section class="card">
+      <h2>3. 판정</h2>
+      <button id="btnRun" class="btn primary wide" type="button" disabled>지역·지구 조회 · 판정</button>
+      <div id="msg" class="msg" hidden></div>
+    </section>
+    <section class="card" id="keyCard">
+      <h2>설정</h2>
+      <label class="field"><span>브이월드 인증키</span><input type="password" id="vkey" placeholder="생태자연도 도구와 같은 키 (자동으로 가져옴)"></label>
+      <div class="hint" id="keyNote"></div>
+    </section>
+  </aside>
+  <main class="main">
+    <div id="map" class="map"></div>
+    <section class="result" id="result" hidden>
+      <div class="verdict" id="verdict"></div>
+      <div class="res-tools"><button id="btnCopy" class="btn" type="button">표 복사 (엑셀 붙여넣기)</button></div>
+      <table class="tbl" id="tbl"></table>
+      <div class="notes" id="notes"></div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="vendor/ol.js"></script>
+<script src="vendor/proj4.js"></script>
+<script src="vendor/jsts.min.js"></script>
+<script src="cad.js?v=20261217a"></script>
+<script src="backend.js?v=20261217a"></script>
+<script src="main.js?v=20261217a"></script>
+</body>
+</html>
