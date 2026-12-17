@@ -138,3 +138,8 @@ button, input, select { font: inherit; letter-spacing: inherit; }
   .app.closed .side { display: none; margin: 0; }
   .mapcard { height: 420px; flex: none; }
 }
+
+/* 표 칸 너비 */
+.tbl tbody tr:not(.grp) td:nth-child(2) { min-width: 190px; }
+.tbl tbody tr:not(.grp) td:nth-child(7) { min-width: 150px; max-width: 280px; font-size: 12px; }
+.tbl td.num .bar { min-width: 48px; }
