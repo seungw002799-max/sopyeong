@@ -168,10 +168,18 @@
       faces.forEach(f => parts.push(f));
     }
     if (!parts.length) throw new Error('선택한 레이어에서 닫힌 영역(폴리곤)을 만들 수 없습니다. 경계선 레이어를 선택했는지 확인해 주세요.');
-    let g = J0.union(parts);
+    // 안쪽 닫힌 선은 구멍으로 (다른 닫힌 영역 안에 완전히 들어 있으면 홀수 겹 = 제외, 짝수 겹 = 다시 포함)
+    let g, holes = null;
+    if (opt && opt.holes && parts.length > 1) {
+      const ps = parts.map(p => ({ p, a: p.getArea() })).sort((x, y) => y.a - x.a);
+      ps.forEach((x, i) => { let d = 0; for (let k = 0; k < i; k++) { const o = ps[k]; if (o.a > x.a * 1.001) { try { if (o.p.contains(x.p)) d++; } catch (e) { /* 무시 */ } } } x.d = d; });
+      const solid = ps.filter(x => x.d % 2 === 0).map(x => x.p), hs = ps.filter(x => x.d % 2 === 1).map(x => x.p);
+      g = J0.union(solid);
+      if (hs.length) { const h = J0.union(hs); try { g = g.difference(h); } catch (e) { g = g.buffer(0).difference(h.buffer(0)); } holes = { n: hs.length, area: h.getArea() * scale * scale }; }
+    } else g = J0.union(parts);
     let gj = J0.write(g);
     if (scale !== 1) gj = mapCoords(gj, p => [p[0] * scale, p[1] * scale]);
-    return { gj, nOpen };
+    return { gj, nOpen, holes };
   }
 
   function crsCandidates(fid, layers, opt) {
@@ -196,12 +204,12 @@
 
   function buildSite(fid, layers, key, scale, opt) {
     const J0 = jst();
-    const { gj, nOpen, outline } = siteGeom(fid, layers, scale, opt);
+    const { gj, nOpen, outline, holes } = siteGeom(fid, layers, scale, opt);
     const def = CRS_BY[key][2];
     const g5 = def === TARGET ? gj : mapCoords(gj, p => tr(def, TARGET).forward(p));
     const g = polyOnly(J0.union(polys(J0.fix(J0.read(g5)))));
     const e = g.getEnvelopeInternal();
-    return { geometry: J0.write(g), area: g.getArea(), bbox: [e.getMinX(), e.getMinY(), e.getMaxX(), e.getMaxY()], polygonizedFromLines: nOpen, outline: outline || null };
+    return { geometry: J0.write(g), area: g.getArea(), bbox: [e.getMinX(), e.getMinY(), e.getMaxX(), e.getMaxY()], polygonizedFromLines: nOpen, outline: outline || null, holes: holes || null };
   }
 
   // ---------------------------------------------------------------- 면적 산정 (server.py compute_area 와 같은 규칙)

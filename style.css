@@ -186,3 +186,8 @@ button, input, select { font: inherit; letter-spacing: inherit; }
 .tbl-wrap { overflow-x: auto; }
 .tbl tbody tr:not(.grp) td:nth-child(6) { min-width: 140px; max-width: 260px; font-size: 12px; }
 .tbl tbody tr:not(.grp) td:nth-child(7) { min-width: 0; }
+
+.mrow select#q1a, .mrow select#b4 { width: 100%; }
+.grp-box .mrow:has(select) { flex-direction: column; align-items: stretch; }
+
+.site .hole { font-size: 12px; font-weight: 700; color: var(--warn); margin: -4px 0 6px; }
