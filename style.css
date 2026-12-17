@@ -31,7 +31,7 @@ html, body { margin: 0; height: 100%; font-family: "Pretendard", "Malgun Gothic"
 .site .row { display: flex; gap: 6px; margin-top: 6px; align-items: center; }
 .site .x { margin-left: auto; color: #b03a2e; border-color: #e7c3be; }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.map { flex: 1 1 45%; min-height: 260px; background: #fff; }
+.map { position: relative; flex: 1 1 45%; min-height: 260px; background: #fff; }
 .result { flex: 1 1 55%; overflow: auto; padding: 14px 18px 24px; background: #fff; border-top: 1px solid #e1e5ec; }
 .verdict { font-size: 15px; font-weight: 800; padding: 10px 14px; border-radius: 8px; margin-bottom: 10px; line-height: 1.5; }
 .verdict.yes { background: #fdecea; color: #a12a1d; border: 1px solid #f3c2bb; }
