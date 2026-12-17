@@ -9,7 +9,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => (Number(n) || 0).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmt0 = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
-  const PROXY = 'https://ecozm-proxy.seungw002799.workers.dev/?url=';
+  const PROXY = /\.pages\.dev$/.test(location.hostname) ? location.origin + '/px?url=' : 'https://ecozm-proxy.seungw002799.workers.dev/?url=';   // Cloudflare(사내 IP 제한)에서는 같은 주소의 중계 사용
   const EGIS = 'https://api.mcee.go.kr/geoserver/ows';
   proj4.defs('EPSG:5186', '+proj=tmerc +lat_0=38 +lon_0=127 +k=1 +x_0=200000 +y_0=600000 +ellps=GRS80 +units=m +no_defs');
   ol.proj.proj4.register(proj4);
