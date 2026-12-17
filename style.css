@@ -6,6 +6,7 @@
   --hit: #c0352b; --hit-soft: #fdeeec; --ok: #1d7a45; --ok-soft: #e8f5ee; --warn: #9a6100; --warn-soft: #fff6e5;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body { font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif; font-size: 13px; letter-spacing: -0.1px; color: var(--text); background: var(--bg); overflow: hidden; }
 button, input, select { font: inherit; letter-spacing: inherit; }
