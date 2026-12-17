@@ -269,6 +269,8 @@
     const ref = calc(REF, null);
     state = { total, rows, ref, man: (state && state.man) || {} };
     render();
+    map.updateSize();
+    if (srcSite.getFeatures().length) map.getView().fit(srcSite.getExtent(), { padding: [30, 30, 30, 30], maxZoom: 18 });
     btn.disabled = false;
     const errN = rows.filter(r => r.errs.length).length;
     msg.textContent = `완료 · 사업계획 면적 ${fmt(total)}㎡` + (errN ? `\n자료를 받지 못한 항목 ${errN}개 (표에 표시)` : '');
