@@ -182,3 +182,7 @@ button, input, select { font: inherit; letter-spacing: inherit; }
 .mrow small { display: block; color: var(--muted); font-size: 11px; }
 .mrow select.inp { width: 160px; height: 32px; font-size: 12px; }
 .grp-box .unit-input input { width: 90px; }
+
+.tbl-wrap { overflow-x: auto; }
+.tbl tbody tr:not(.grp) td:nth-child(6) { min-width: 140px; max-width: 260px; font-size: 12px; }
+.tbl tbody tr:not(.grp) td:nth-child(7) { min-width: 0; }

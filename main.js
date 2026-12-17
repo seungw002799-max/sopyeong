@@ -389,7 +389,7 @@
     const chipA = ({ r, j }) => `<span class="chip ${j.status === '해당' ? 'hit' : ''}">${esc(r.name)} <b>${fmt(j.area)}㎡</b> / 기준 ${fmt0(j.min)}㎡</span>`;
     const v = $('#verdict');
     const areaLine = `<div class="sm">사업계획 면적 <b>${fmt(T)}㎡</b>${f !== 1 ? ' (보정)' : ''} · 걸치는 지역·지구</div><div class="chips">${inside.length ? inside.map(chipA).join('') : '<span class="chip">별표 4 지역·지구에 걸치는 곳 없음</span>'}</div>`;
-    const leftLine = left.length ? `<div class="sm">직접 확인할 항목</div><div class="chips">${left.map(r => `<span class="chip warn">${esc(lab(r))}</span>`).join('')}</div>` : '';
+    const leftLine = left.length ? `<div class="sm hint">직접 확인 항목 ${left.length}개 (${left.map(r => esc(r.no + '호 ' + r.sub + '목')).join(', ')})는 해당하면 왼쪽 3번에 입력하세요</div>` : '';
     if (hits.length) { v.className = 'verdict yes'; v.innerHTML = `<div class="mark">대상</div><div><div class="big">본표 기준 소규모 환경영향평가 대상 (${hits.map(r => esc(r.no + '호' + (r.sub ? ' ' + r.sub + '목' : ''))).join(', ')})</div>${areaLine}${leftLine}</div>`; }
     else { v.className = 'verdict no'; v.innerHTML = `<div class="mark">미해당</div><div><div class="big">본표 기준으로는 기준 면적을 넘는 항목이 없습니다</div>${areaLine}${leftLine}</div>`; }
     // 본표 표
@@ -446,7 +446,7 @@
     h += b.terms.length ? b.terms.map(t => `<tr class="${t.area >= t.min ? 'hit' : ''}"><td>${esc(t.label)}</td><td class="num">${fmt(t.area)}</td><td class="num">${fmt0(t.min)}</td><td class="num">${(t.area / t.min).toFixed(3)}</td></tr>`).join('') : '<tr><td colspan="4" class="hint">걸치는 지역·지구 없음</td></tr>';
     h += `<tr class="sum"><td>합계 (비고 9: 1 이상이면 대상)</td><td class="num">${fmt(b.terms.reduce((s, t) => s + t.area, 0))}</td><td></td><td class="num"><b>${b.sum.toFixed(3)}</b></td></tr></tbody></table>`;
     const li = [];
-    li.push(`<b>비고 2</b> 겹치는 땅은 한 번만 셉니다. 1호(관리·농림·자연환경보전)와 2·3·5~8호가 겹치면 1호를 빼고, 그 안에서는 기준 면적이 작은 항목에 넣었습니다.${b.overlap > 0.5 ? ` (겹쳐서 뺀 면적 ${fmt(b.overlap)}㎡)` : ''}`);
+    li.push(`<b>비고 2</b> 겹치는 땅은 한 번만 셉니다. 1호(관리·농림·자연환경보전)와 2·3·5~8호가 겹치면 1호를 빼고, 그 안에서는 기준 면적이 작은 항목에 넣었습니다.${b.overlap >= 1 ? ` (겹쳐서 뺀 면적 ${fmt(b.overlap)}㎡)` : ''}`);
     li.push(`<b>비고 8</b> ${b.forestOnly ? '산지전용허가 등만 받는 사업으로 설정해 4호(산지)를 넣었습니다.' : '다른 법률 허가와 함께 시행하는 사업으로 보고 4호(산지)는 빼고 1~3·5~7호로 계산했습니다. 산지전용허가 등만 받는 사업이면 왼쪽에서 바꾸세요.'}`);
     li.push(`<b>비고 9</b> 둘 이상의 지역에 걸치면 (면적 ÷ 기준 면적)의 합이 1 이상일 때 대상입니다.`);
     if (b.dev) li.push(`<b>비고 10</b> 실제 개발 면적 ${fmt(b.dev)}㎡ 기준으로 지역별 면적을 같은 비율로 줄여 계산했습니다.`);
