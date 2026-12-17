@@ -36,7 +36,7 @@
     { no: '3', sub: '나', name: '자연유보지역', min: 5000, manual: '전국 자료 없음 (비무장지대 등). 해당하면 면적 입력', col: '#999' },
     { no: '3', sub: '다', name: '야생생물 특별보호구역·보호구역', min: 5000, src: ['K03UMS100'], vw: ['LT_C_UM221'], col: '#C62828' },
     { no: '4', sub: '가', g: '「산지관리법」 적용지역', name: '공익용산지', min: 10000, src: ['K28UFM120'], col: '#558B2F' },
-    { no: '4', sub: '나', name: '공익용산지 외의 산지 (임업용산지·준보전산지)', min: 30000, src: ['K27UFM110'], add: '준보전산지는 자료 없음. 토지이음에서 확인 후 면적 더하기', col: '#8D6E63' },
+    { no: '4', sub: '나', name: '공익용산지 외의 산지 (임업용산지·준보전산지)', min: 30000, src: ['K27UFM110'], add: true, col: '#8D6E63' },
     { no: '5', sub: '가', g: '「자연공원법」 적용지역', name: '공원자연보존지구', min: 5000, src: ['L02UMB100'], col: '#1B5E20' },
     { no: '5', sub: '나', name: '공원자연환경지구·공원마을지구·공원문화유산지구', min: 7500, src: ['L03UMB200', 'L05UMB400', 'L04UMB500'], col: '#81C784' },
     { no: '6', sub: '가', g: '「습지보전법」 적용지역', name: '습지보호지역', min: 5000, src: ['K13UMQ100'], vw: ['LT_C_WGISARWET'], col: '#00838F' },
@@ -78,13 +78,20 @@
     layers.forEach(l => { l.checked = l.closed > 0 && re.test(l.name); if (l.checked) any = true; });
     if (!any) layers.forEach(l => { l.checked = l.closed > 0; });
   }
-  function jsonp(url) {
+  async function jsonp(url) {
+    let err;
+    for (let k = 0; k < 3; k++) {
+      try { return await jsonp1(url); } catch (e) { err = e; await new Promise(r => setTimeout(r, 800 * (k + 1))); }
+    }
+    throw err;
+  }
+  function jsonp1(url) {
     return new Promise((ok, no) => {
       const cb = 'vw_' + Math.random().toString(36).slice(2), s = document.createElement('script');
       const tm = setTimeout(() => { done(); no(new Error('시간 초과')); }, 30000);
       const done = () => { clearTimeout(tm); delete window[cb]; s.remove(); };
       window[cb] = d => { done(); ok(d); };
-      s.onerror = () => { done(); no(new Error('요청 실패')); };
+      s.onerror = () => { done(); no(new Error('브이월드 서버 응답 없음 (잠시 후 다시 판정을 눌러 주세요)')); };
       s.src = url + '&callback=' + cb; document.head.appendChild(s);
     });
   }
@@ -140,20 +147,23 @@
     srcSite.clear();
     sites.filter(s => s.geometry).forEach(s => srcSite.addFeature(read5186(s.geometry)));
     $('#btnRun').disabled = !sites.some(s => s.geometry);
-    if (fit && srcSite.getFeatures().length) map.getView().fit(srcSite.getExtent(), { padding: [40, 40, 40, 40], maxZoom: 18, duration: 250 });
-    state = null; $('#result').hidden = true; srcZone.clear(); legendEl.hidden = true;
+    const tot = sites.filter(s => s.geometry).reduce((a, s) => a + (s.area || 0), 0);
+    $('#siteSum').hidden = !tot; $('#siteSum').textContent = '사업계획 면적 ' + fmt(tot) + '㎡';
+    if (fit && srcSite.getFeatures().length) map.getView().fit(srcSite.getExtent(), { padding: [50, 50, 50, 50], maxZoom: 18, duration: 250 });
+    state = null; $('#result').hidden = true; $('#empty').hidden = false; srcZone.clear(); legendEl.hidden = true; $('#msg').hidden = true;
   }
   function renderSites() {
     $('#siteBox').innerHTML = sites.map(s => {
       const cs = (s.cands || []).map((c, i) => `<option value="${i}" ${i === s.crsIdx ? 'selected' : ''}>${esc(c.label)}${c.sgg ? ' · ' + esc(c.sgg) : ''}</option>`).join('');
       const ly = (s.layers || []).map((l, i) => `<label><input type="checkbox" data-sid="${s.id}" data-li="${i}" ${l.checked ? 'checked' : ''}><span>${esc(l.name || '(이름 없음)')}</span><span class="cnt">${l.count}개 · 닫힘 ${l.closed}</span></label>`).join('');
-      return `<div class="site"><div class="row"><span class="nm">${esc(s.name)}</span><button class="btn x" data-del="${s.id}" type="button">삭제</button></div>
-        ${s.busy ? `<div class="hint">${esc(s.busy)}</div>` : ''}${s.error ? `<div class="hint" style="color:#b3261e">${esc(s.error)}</div>` : ''}
-        ${s.geometry ? `<div class="area">${fmt(s.area)} ㎡</div>` : ''}
-        ${cs ? `<label class="field"><span>좌표계</span><select data-crs="${s.id}">${cs}</select></label>` : ''}
+      const sgg = s.cands && s.cands[s.crsIdx] && s.cands[s.crsIdx].sgg;
+      return `<div class="site"><div class="row"><span class="nm">${esc(s.name)}</span><button class="x" data-del="${s.id}" type="button">삭제</button></div>
+        ${s.busy ? `<div class="busy">${esc(s.busy)}</div>` : ''}${s.error ? `<div class="err">${esc(s.error)}</div>` : ''}
+        ${s.geometry ? `<div class="area">${fmt(s.area)}<small>㎡</small></div>${sgg ? `<div class="hint">${esc(sgg)}</div>` : ''}` : ''}
+        ${cs ? `<div class="lbl">좌표계</div><select data-crs="${s.id}">${cs}</select>` : ''}
         ${ly ? `<details><summary>레이어 (${s.layers.filter(l => l.checked).length} / ${s.layers.length} 선택)</summary><div class="lyr">${ly}</div>
-          <label class="check"><input type="checkbox" data-outline="${s.id}" ${s.outline ? 'checked' : ''}> 외곽선으로 합치기 (선이 많은 도면)</label></details>` : ''}</div>`;
-    }).join('') + (sites.length > 1 ? '<div class="hint" style="margin-top:8px">· 여러 도면은 합쳐서 하나의 사업계획 면적으로 봅니다</div>' : '');
+          <label class="check"><input type="checkbox" data-outline="${s.id}" ${s.outline ? 'checked' : ''}><span>외곽선으로 합치기 (선이 많은 도면)</span></label></details>` : ''}</div>`;
+    }).join('') + (sites.length > 1 ? '<div class="hint" style="margin-top:8px">여러 도면은 합쳐서 하나의 사업계획 면적으로 봅니다</div>' : '');
   }
   $('#siteBox').addEventListener('change', e => {
     const t = e.target;
@@ -198,12 +208,15 @@
     const cs = [[b5[0], b5[1]], [b5[2], b5[1]], [b5[2], b5[3]], [b5[0], b5[3]]].map(p => proj4('EPSG:5186', 'EPSG:4326', p));
     const box = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))].map(v => v.toFixed(6));
     const out = [];
-    for (let page = 1; page <= 10; page++) {
-      const j = await jsonp(`https://api.vworld.kr/req/data?service=data&request=GetFeature&format=json&crs=EPSG:5186&geometry=true&attribute=true&size=1000&page=${page}&data=${data}&geomFilter=BOX(${box.join(',')})&${VW()}`);
+    // 주의: crs 를 5186 으로 주면 검색 상자(BOX)도 5186 으로 읽어 결과가 비어 버린다. 4326 으로 받고 여기서 5186 으로 바꾼다.
+    const tf = c => typeof c[0] === 'number' ? proj4('EPSG:4326', 'EPSG:5186', [c[0], c[1]]) : c.map(tf);
+    for (let page = 1; page <= 40; page++) {
+      const j = await jsonp(`https://api.vworld.kr/req/data?service=data&request=GetFeature&format=json&crs=EPSG:4326&geometry=true&attribute=true&size=1000&page=${page}&data=${data}&geomFilter=BOX(${box.join(',')})&${VW()}`);
       const r = j.response || {};
       if (r.status === 'NOT_FOUND') break;
       if (r.status !== 'OK') throw new Error((r.error && r.error.text) || r.status);
       const fs = (r.result && r.result.featureCollection && r.result.featureCollection.features) || [];
+      fs.forEach(f => { if (f.geometry) f.geometry = { type: f.geometry.type, coordinates: tf(f.geometry.coordinates) }; });
       out.push(...fs.filter(f => f.geometry));
       if (out.length >= Number(r.record && r.record.total) || !fs.length) break;
     }
@@ -211,11 +224,19 @@
   }
 
   // ------------------------------------------------------------ 판정
-  let state = null;   // { site, total, rows: [{ area, names, err }], ref }
-  const rd = new jsts.io.GeoJSONReader(), wr = new jsts.io.GeoJSONWriter(), fac = new jsts.geom.GeometryFactory();
+  let state = null;   // { total, rows: [{ area, names, errs, est }], ref, man }
+  const rd = new jsts.io.GeoJSONReader(), fac = new jsts.geom.GeometryFactory();
   const U = arr => { if (!arr.length) return null; if (arr.length === 1) return arr[0]; try { return jsts.operation.union.UnaryUnionOp.union(fac.createGeometryCollection(arr)); } catch (e) { return arr.reduce((a, b) => { try { return a.union(b); } catch (e2) { return a; } }); } };
   const codeOf = p => ((p && (p.LADRE_NO || p.ladre_no || '')).match(/U[A-Z0-9]{2}\d{3}/) || [''])[0];
   const nameOf = p => (p && (p.TRGT_NM || p.uname || p.wet_name || p.name || p.TRGT_INFO)) || '';
+  const PARCEL = 'LP_PA_CBND_BUBUN';
+  const I4A = ROWS.findIndex(r => r.no === '4' && r.sub === '가'), I4B = ROWS.findIndex(r => r.no === '4' && r.sub === '나');
+  const cut = (g, site, senv) => {
+    if (!g.getEnvelopeInternal().intersects(senv)) return null;
+    let x = null; try { x = g.intersection(site); } catch (e) { try { x = g.buffer(0).intersection(site); } catch (e2) { x = null; } }
+    return x && x.getArea() > 0.01 ? x : null;
+  };
+  const readG = gm => { try { let g = rd.read(gm); if (!g.isValid()) g = g.buffer(0); return g; } catch (e) { return null; } };
 
   async function run() {
     const btn = $('#btnRun'), msg = $('#msg');
@@ -226,17 +247,18 @@
     const b5 = [env.getMinX() - P, env.getMinY() - P, env.getMaxX() + P, env.getMaxY() + P];
     const senv = site.getEnvelopeInternal();
     btn.disabled = true; msg.hidden = false; srcZone.clear();
-    // 레이어별로 한 번만 받기
     const jobs = new Map();
     ROWS.concat([REF]).forEach(r => { (r.src || []).forEach(t => jobs.set('e:' + t, { kind: 'e', t })); (r.vw || []).forEach(t => jobs.set('v:' + t, { kind: 'v', t })); });
+    jobs.set('p:' + PARCEL, { kind: 'p', t: PARCEL });   // 준보전산지 추정용 (지목 임야 필지, 사업지구 범위만)
     const res = {};
     let done = 0;
     const list = [...jobs.entries()];
-    msg.textContent = `지역·지구 자료 받는 중... 0 / ${list.length}`;
+    msg.textContent = `지역·지구 자료 받는 중... 0 / ${jobs.size}`;
+    const pb = [env.getMinX(), env.getMinY(), env.getMaxX(), env.getMaxY()];
     await Promise.all([0, 1, 2, 3].map(async () => {
       while (list.length) {
         const [k, jb] = list.shift();
-        try { res[k] = { feats: jb.kind === 'e' ? await fetchEgis(jb.t, b5) : await fetchVworld(jb.t, b5) }; }
+        try { res[k] = { feats: jb.kind === 'e' ? await fetchEgis(jb.t, b5) : await fetchVworld(jb.t, jb.kind === 'p' ? pb : b5) }; }
         catch (e) { res[k] = { err: e.message }; }
         msg.textContent = `지역·지구 자료 받는 중... ${++done} / ${jobs.size}`;
       }
@@ -250,30 +272,44 @@
         if (x.err) { errs.push(label + ': ' + x.err); return; }
         x.feats.forEach(f => {
           if (r.code && codeOf(f.properties) !== r.code) return;
-          let g; try { g = rd.read(f.geometry); if (!g.isValid()) g = g.buffer(0); } catch (e) { return; }
+          const g = readG(f.geometry); if (!g) return;
           if (ri != null) { const of = read5186(f.geometry); of.set('ri', ri); olf.push(of); }
-          if (!g.getEnvelopeInternal().intersects(senv)) return;
-          let x2 = null; try { x2 = g.intersection(site); } catch (e) { try { x2 = g.buffer(0).intersection(site); } catch (e2) { x2 = null; } }
-          if (x2 && x2.getArea() > 0.01) { pieces.push(x2); const n = nameOf(f.properties); if (n) names.add(n); }
+          const x2 = cut(g, site, senv);
+          if (x2) { pieces.push(x2); const n = nameOf(f.properties); if (n) names.add(n); }
         });
       };
       (r.src || []).forEach(t => take('e:' + t, '환경공간정보 ' + t));
       (r.vw || []).forEach(t => take('v:' + t, '브이월드 ' + t));
       const u = U(pieces);
-      return { area: u ? u.getArea() : 0, names: [...names], errs, olf };
+      return { area: u ? u.getArea() : 0, geom: u, names: [...names], errs, olf };
     };
     const rows = ROWS.map((r, i) => {
       if (!r.src && !r.vw) return { area: 0, names: [], errs: [] };
       const c = calc(r, i); srcZone.addFeatures(c.olf); delete c.olf; return c;
     });
+    // 준보전산지 추정: 사업지구 안 지목 '임야' 필지 - (공익용산지 + 임업용산지)
+    const px = res['p:' + PARCEL], r4 = rows[I4B];
+    if (px && px.err) r4.estErr = px.err;
+    else if (px) {
+      const fp = []; let nP = 0;
+      px.feats.forEach(f => { if (!/임$/.test(String((f.properties || {}).jibun || '').trim())) return; const g = readG(f.geometry); if (!g) return; const x = cut(g, site, senv); if (x) { fp.push(x); nP++; } });
+      let F = U(fp), est = 0;
+      if (F) {
+        const bo = [rows[I4A].geom, r4.geom].filter(Boolean);
+        if (bo.length) { try { F = F.difference(U(bo)); } catch (e) { try { F = F.buffer(0).difference(U(bo).buffer(0)); } catch (e2) { /* 그대로 */ } } }
+        est = F ? F.getArea() : 0;
+      }
+      r4.est = est < 1 ? 0 : est; r4.forestN = nP;
+    }
+    rows.forEach(r => { delete r.geom; });
     const ref = calc(REF, null);
     state = { total, rows, ref, man: (state && state.man) || {} };
     render();
     map.updateSize();
-    if (srcSite.getFeatures().length) map.getView().fit(srcSite.getExtent(), { padding: [30, 30, 30, 30], maxZoom: 18 });
+    if (srcSite.getFeatures().length) map.getView().fit(srcSite.getExtent(), { padding: [50, 50, 50, 50], maxZoom: 18 });
     btn.disabled = false;
-    const errN = rows.filter(r => r.errs.length).length;
-    msg.textContent = `완료 · 사업계획 면적 ${fmt(total)}㎡` + (errN ? `\n자료를 받지 못한 항목 ${errN}개 (표에 표시)` : '');
+    const errN = rows.filter(r => r.errs.length).length + (r4.estErr ? 1 : 0);
+    msg.textContent = `완료 · 사업계획 면적 ${fmt(total)}㎡` + (errN ? `\n자료를 받지 못한 항목 ${errN}개 (표에 빨간 글씨로 표시). 다시 판정을 누르면 다시 받습니다.` : '');
   }
 
   function judge(r, x) {
@@ -285,67 +321,81 @@
       return o;
     }
     if (r.minHousing && $('#qHousing').checked) o.min = r.minHousing;
-    const man = Number(state.man[r.i]) || 0;
+    const mv = state.man[r.i], has = mv !== undefined && mv !== '' && !isNaN(Number(mv)), man = has ? Number(mv) : 0;
     if (r.manual) { o.area = man; if (!man) { o.status = '직접 확인'; return o; } }
-    else if (r.add) o.area = x.area + man;
+    else if (r.add) { o.semi = has ? man : (x.est || 0); o.semiEst = !has; o.area = x.area + o.semi; }
     if (x.errs && x.errs.length && !o.area) { o.status = '조회 실패'; return o; }
     o.ratio = o.area / o.min;
     o.status = o.area >= o.min ? '해당' : (o.area > 0 ? '비해당' : '해당 없음');
     return o;
   }
+  const TAG = { '해당': 'hit', '비해당': 'below', '해당 없음': 'none', '직접 확인': 'warn', '조회 실패': 'warn', '조례 확인': 'warn' };
   function render() {
     if (!state) return;
     const J = ROWS.map((r, i) => judge(r, state.rows[i]));
     const hits = ROWS.filter((r, i) => J[i].status === '해당');
-    const manualLeft = ROWS.filter((r, i) => J[i].status === '직접 확인' || J[i].status === '조회 실패');
+    const left = ROWS.filter((r, i) => J[i].status === '직접 확인' || J[i].status === '조회 실패');
     const lab = r => `${r.no}호${r.sub ? ' ' + r.sub + '목' : ''} ${r.name}`;
     const v = $('#verdict');
-    if (hits.length) { v.className = 'verdict yes'; v.innerHTML = `소규모 환경영향평가 대상에 해당합니다<span class="sm">해당 항목: ${hits.map(r => esc(lab(r))).join(', ')}</span>`; }
-    else { v.className = 'verdict no'; v.innerHTML = `별표 4 항목별 면적 기준으로는 해당하는 항목이 없습니다<span class="sm">둘 이상의 지역에 걸친 경우의 합산(비고 9) 등 비고는 반영하지 않았습니다. 별도로 검토하세요.</span>`; }
-    if (manualLeft.length) v.innerHTML += `<span class="sm">직접 확인할 항목: ${manualLeft.map(r => esc(lab(r))).join(', ')}</span>`;
-    let h = '<tr><th>구분</th><th>지역·지구</th><th>최소 대상면적(㎡)</th><th>사업지구 내 면적(㎡)</th><th>비율</th><th>판정</th><th>비고</th></tr>';
+    const chips = (arr, cls) => `<div class="chips">${arr.map(r => `<span class="chip ${cls}">${esc(lab(r))}</span>`).join('')}</div>`;
+    if (hits.length) { v.className = 'verdict yes'; v.innerHTML = `<div class="mark">대상</div><div><div class="big">소규모 환경영향평가 대상에 해당합니다</div>${chips(hits, 'hit')}${left.length ? `<div class="sm">직접 확인할 항목</div>${chips(left, 'warn')}` : ''}</div>`; }
+    else { v.className = 'verdict no'; v.innerHTML = `<div class="mark">미해당</div><div><div class="big">항목별 면적 기준으로는 해당하는 항목이 없습니다</div><div class="sm">둘 이상의 지역에 걸친 경우의 합산(비고 9) 등 비고는 반영하지 않았습니다.</div>${left.length ? `<div class="sm">직접 확인할 항목</div>${chips(left, 'warn')}` : ''}</div>`; }
+    let h = '<thead><tr><th>구분</th><th>지역·지구</th><th>최소 대상면적(㎡)</th><th>사업지구 내 면적(㎡)</th><th>비율</th><th>판정</th><th>비고</th></tr></thead><tbody>';
     ROWS.forEach((r, i) => {
       const x = state.rows[i], j = J[i];
       if (r.g) h += `<tr class="grp"><td colspan="7">${esc(r.no)}. ${esc(r.g)}</td></tr>`;
-      const cls = j.status === '해당' ? 'hit' : (j.status === '직접 확인' || j.status === '조회 실패') ? 'manual' : '';
+      const cls = j.status === '해당' ? 'hit' : j.status === '해당 없음' ? 'off' : '';
       let note = '';
+      const br = () => (note ? '<br>' : '');
       if (x.names && x.names.length) note += esc(x.names.slice(0, 4).join(', ')) + (x.names.length > 4 ? ' 외' : '');
-      if (r.manual) note += `${note ? '<br>' : ''}<small>${esc(r.manual)}</small><br><input class="man" type="number" min="0" step="any" data-man="${i}" value="${state.man[i] || ''}" placeholder="면적 ㎡">`;
-      if (r.add) note += `${note ? '<br>' : ''}<small>${esc(r.add)}</small><br>+ <input class="man" type="number" min="0" step="any" data-man="${i}" value="${state.man[i] || ''}" placeholder="준보전 ㎡">`;
-      if (r.flag && !r.whole) note += '<small>사업 성격에서 체크</small>';
-      if (r.whole) note += '<small>사업 성격에서 체크하면 사업계획 면적 전체로 비교</small>';
-      if (r.minHousing) note += `${note ? '<br>' : ''}<small>공동주택은 5,000㎡</small>`;
-      if (x.errs && x.errs.length) note += `${note ? '<br>' : ''}<small style="color:#b3261e">${esc(x.errs.join(' / '))}</small>`;
+      if (r.manual) note += `${br()}<small>${esc(r.manual)}</small><br><input class="man" type="number" min="0" step="any" data-man="${i}" value="${state.man[i] || ''}" placeholder="면적 ㎡">`;
+      if (r.add) {
+        note += `${br()}<small>임업용산지 ${fmt(x.area)}㎡ + 준보전산지 </small>` + (x.estErr ? `<small style="color:#b3261e">추정 실패: ${esc(x.estErr)}</small>` : j.semiEst ? `<span class="est">${fmt(j.semi)}㎡ (추정)</span>` : `<b>${fmt(j.semi)}㎡ (입력)</b>`);
+        note += `<br><small>추정: 사업지구 안 지목 '임야' 필지${x.forestN != null ? ' ' + x.forestN + '개' : ''} − 보전산지. 산지정보시스템 값이 있으면 입력</small><br><input class="man" type="number" min="0" step="any" data-man="${i}" value="${state.man[i] || ''}" placeholder="준보전 ㎡">`;
+      }
+      if (r.flag && !r.whole) note += '<small>왼쪽 사업 성격에서 체크</small>';
+      if (r.whole) note += '<small>왼쪽 사업 성격에서 체크하면 사업계획 면적 전체로 비교</small>';
+      if (r.minHousing) note += `${br()}<small>공동주택이면 5,000㎡</small>`;
+      if (x.errs && x.errs.length) note += `${br()}<small style="color:#b3261e">${esc(x.errs.join(' / '))}</small>`;
+      const bar = j.ratio == null ? '' : `<div class="bar"><i style="width:${Math.min(100, j.ratio * 100).toFixed(1)}%"></i></div>`;
       h += `<tr class="${cls}"><td class="c">${esc(r.no)}${r.sub ? ' ' + esc(r.sub) : ''}</td><td><span class="sw" style="background:${r.col}"></span>${esc(r.name)}</td>
-        <td class="num">${j.min ? fmt0(j.min) : '-'}</td><td class="num">${j.area == null ? '-' : fmt(j.area)}</td><td class="num">${j.ratio == null ? '-' : j.ratio.toFixed(3)}</td><td class="j">${esc(j.status)}</td><td>${note}</td></tr>`;
+        <td class="num">${j.min ? fmt0(j.min) : '-'}</td><td class="num">${j.area == null ? '-' : fmt(j.area)}</td><td class="num">${j.ratio == null ? '-' : j.ratio.toFixed(3)}${bar}</td><td class="j"><span class="tag ${TAG[j.status] || ''}">${esc(j.status)}</span></td><td>${note}</td></tr>`;
     });
-    // 9호: 참고
-    const min9 = 3000;
-    h += `<tr class="grp"><td colspan="7">9. 그 밖의 개발사업 (참고)</td></tr><tr class="manual"><td class="c">9</td><td>제1~8호 최소 대상면적(5,000㎡)의 60% 이상인 사업 중 조례로 정하는 사업 등</td><td class="num">${fmt0(min9)}</td><td class="num">${fmt(state.total)}</td><td class="num">${(state.total / min9).toFixed(3)}</td><td class="j">${state.total >= min9 ? '조례 확인' : '해당 없음'}</td><td><small>시·도 또는 시·군·구 조례, 환경보전자문위원회 의견에 따름</small></td></tr>`;
+    const min9 = 3000, s9 = state.total >= min9 ? '조례 확인' : '해당 없음';
+    h += `<tr class="grp"><td colspan="7">9. 그 밖의 개발사업 (참고)</td></tr><tr><td class="c">9</td><td>제1~8호 최소 대상면적(5,000㎡)의 60% 이상인 사업 중 조례로 정하는 사업 등</td><td class="num">${fmt0(min9)}</td><td class="num">${fmt(state.total)}</td><td class="num">${(state.total / min9).toFixed(3)}</td><td class="j"><span class="tag ${TAG[s9]}">${s9}</span></td><td><small>시·도 또는 시·군·구 조례, 환경보전자문위원회 의견에 따름</small></td></tr></tbody>`;
     $('#tbl').innerHTML = h;
     const A = ROWS.slice(0, 5).map((r, i) => [r.name, state.rows[i].area]).filter(x => x[1] > 0.005);
     const city = state.ref.area, sumA = A.reduce((s, x) => s + x[1], 0) + city, none = Math.max(0, state.total - sumA);
-    $('#notes').innerHTML = `<b>사업계획 면적</b> ${fmt(state.total)}㎡ (EPSG:5186 평면 면적, 올린 도면 합계)<br>
-      <b>용도지역 구성</b> ${A.map(x => `${esc(x[0])} ${fmt(x[1])}㎡`).join(', ') || '-'}${city > 0.005 ? `, 도시지역 ${fmt(city)}㎡ (별표 4 제1호 대상 아님)` : ''}${none > 0.5 ? `, 용도지역 자료 없음 ${fmt(none)}㎡` : ''}<br>
+    $('#resInfo').textContent = `사업계획 면적 ${fmt(state.total)}㎡`;
+    $('#notes').innerHTML = `<b>용도지역 구성</b> ${A.map(x => `${esc(x[0])} ${fmt(x[1])}㎡`).join(', ') || '-'}${city > 0.005 ? `, 도시지역 ${fmt(city)}㎡ (별표 4 제1호 대상 아님)` : ''}${none > 0.5 ? `, 용도지역 자료 없음 ${fmt(none)}㎡` : ''}<br>
       · 판정은 항목별 면적을 최소 대상면적과 단순 비교한 결과입니다. 비고(중복 적용, 합산식, 제외 사업, 50m 이내 추가 승인 등)는 반영하지 않았습니다.<br>
-      · 자료: 환경공간정보서비스 토지이용규제 지역·지구도(기후에너지환경부), 브이월드 2D데이터(야생생물 보호구역, 연안 습지보호지역). 지역·지구 경계는 고시 도면과 다를 수 있으니 최종 판단은 토지이용계획확인서·고시로 확인하세요.<br>
-      · 시·도 생태·경관보전지역, 준보전산지, 자연유보지역, 광역상수도 호소 상류 1km는 전국 도형 자료가 없어 직접 확인이 필요합니다.`;
-    // 범례: 사업지구와 겹치는 항목
+      · 면적은 EPSG:5186 평면 면적입니다. 지역·지구 경계는 환경공간정보서비스(기후에너지환경부)·브이월드 자료라 고시 도면과 다를 수 있으니, 기준 근처 값은 토지이용계획확인서로 확인하세요.<br>
+      · 준보전산지는 전국 도형 자료가 없어 연속지적도의 지목 '임야' 필지에서 보전산지(공익용·임업용)를 뺀 추정치입니다. 산지정보시스템(산림청) 산지정보조회 값이 있으면 그 값을 넣으세요.<br>
+      · 시·도 생태·경관보전지역, 자연유보지역, 광역상수도 호소 상류 1km는 자료가 없어 직접 확인이 필요합니다.`;
     const used = ROWS.filter((r, i) => state.rows[i].area > 0.005);
     legendEl.innerHTML = used.map(r => `<div><i style="background:${r.col}"></i>${esc(r.name)}</div>`).join('');
     legendEl.hidden = !used.length;
-    $('#result').hidden = false;
+    $('#empty').hidden = true; $('#result').hidden = false;
   }
-  $('#tbl').addEventListener('input', e => { const i = e.target.dataset.man; if (i == null || !state) return; state.man[i] = e.target.value; clearTimeout(render._t); render._t = setTimeout(() => { const f = document.activeElement && document.activeElement.dataset.man; render(); if (f != null) { const el = document.querySelector(`[data-man="${f}"]`); if (el) { el.focus(); const v = el.value; el.value = ''; el.value = v; } } }, 500); });
+  $('#tbl').addEventListener('input', e => { const i = e.target.dataset.man; if (i == null || !state) return; state.man[i] = e.target.value; clearTimeout(render._t); render._t = setTimeout(() => { const f = document.activeElement && document.activeElement.dataset.man; render(); if (f != null) { const el = document.querySelector(`[data-man="${f}"]`); if (el) { el.focus(); const v = el.value; el.value = ''; el.value = v; } } }, 600); });
   ['qGrass', 'qSmallRiver', 'qHousing'].forEach(id => $('#' + id).addEventListener('change', () => render()));
   $('#btnRun').addEventListener('click', run);
   $('#btnCopy').addEventListener('click', () => {
     const rows = [...$('#tbl').querySelectorAll('tr')].map(tr => [...tr.children].map(td => { const inp = td.querySelector('input'); return (td.innerText + (inp && inp.value ? ' ' + inp.value : '')).replace(/\s+/g, ' ').trim(); }).join('\t'));
-    navigator.clipboard.writeText([$('#verdict').innerText.replace(/\n+/g, ' / '), ''].concat(rows).join('\n')).then(() => toast('표를 복사했습니다. 엑셀에 붙여넣으세요.'), () => toast('복사하지 못했습니다.', 'warn'));
+    const vt = [...$('#verdict').querySelectorAll('.big, .chip')].map(e => e.innerText).join(' / ');
+    navigator.clipboard.writeText([vt, ''].concat(rows).join('\n')).then(() => toast('표를 복사했습니다. 엑셀에 붙여넣으세요.'), () => toast('복사하지 못했습니다.', 'warn'));
   });
-  // 키
-  $('#vkey').value = vkey();
-  $('#keyNote').textContent = vkey() ? '생태자연도 도구에 저장된 키를 씁니다.' : '키가 없으면 배경지도는 OpenStreetMap, 야생생물 보호구역·연안 습지는 조회하지 않습니다.';
-  $('#vkey').addEventListener('change', e => { saveKey(e.target.value); setBase(); $('#keyNote').textContent = vkey() ? '저장했습니다.' : ''; });
-  if (vkey()) $('#keyCard').open = false;
+  // 입력 창 열고 닫기
+  function setSide(open) {
+    $('#app').classList.toggle('closed', !open); $('#sideLbl').textContent = open ? '입력 창 닫기' : '입력 창 열기';
+    try { localStorage.setItem('sopSide', open ? '1' : '0'); } catch (e) { /* 무시 */ }
+    setTimeout(() => map.updateSize(), 230);
+  }
+  $('#btnSide').addEventListener('click', () => setSide($('#app').classList.contains('closed')));
+  setSide(localStorage.getItem('sopSide') !== '0');
+  // 지도 키: 있으면 감추고, 없을 때만 입력칸을 보인다
+  function keyUi() { const has = !!vkey(); $('#keySec').hidden = has; $('#btnKey').hidden = true; }
+  $('#vkey').addEventListener('change', e => { saveKey(e.target.value); setBase(); keyUi(); if (vkey()) toast('키를 저장했습니다.'); });
+  $('#btnKey').addEventListener('click', () => { $('#keySec').hidden = !$('#keySec').hidden; $('#vkey').value = ''; if (!$('#keySec').hidden) setSide(true); });
+  keyUi();
 })();

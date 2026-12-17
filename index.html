@@ -5,49 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>소규모 환경영향평가 대상 판정</title>
 <link rel="stylesheet" href="vendor/ol.css">
-<link rel="stylesheet" href="style.css?v=20261217c">
+<link rel="stylesheet" href="style.css?v=20261217d">
 </head>
 <body>
-<header class="top">
+<header class="topbar">
+  <button id="btnSide" class="side-toggle" type="button" title="입력 창 열기/닫기"><span class="bars"></span><span id="sideLbl">입력 창 닫기</span></button>
   <div class="brand">소규모 환경영향평가 대상 판정</div>
-  <div class="sub">환경영향평가법 시행령 [별표 4] 대상사업의 종류·규모 기준 (비고 미적용)</div>
+  <div class="sub">환경영향평가법 시행령 [별표 4] 제1~8호 면적 기준 · 비고 미적용</div>
+  <div class="top-right">
+    <span id="siteSum" class="pill" hidden></span>
+    <button id="btnKey" class="icon-btn" type="button" title="지도 키 설정" hidden>키 설정</button>
+  </div>
 </header>
-<div class="wrap">
-  <aside class="panel">
-    <section class="card">
-      <h2>1. 사업지구 도면</h2>
-      <div id="drop" class="drop">도면 파일을 끌어다 놓거나 <button id="btnPick" class="btn" type="button">파일 선택</button>
-        <div class="hint">dwg, dxf, zip(shp), shp, geojson · 파일은 이 PC 브라우저 안에서만 읽습니다</div>
-        <input type="file" id="file" accept=".dwg,.dxf,.zip,.shp,.geojson,.json" hidden>
+<div class="app" id="app">
+  <aside class="side" id="side">
+    <section class="sec">
+      <h2><b>1</b>사업지구 도면</h2>
+      <div id="drop" class="drop">
+        <div class="drop-t">도면 파일을 끌어다 놓기</div>
+        <button id="btnPick" class="btn" type="button">파일 선택</button>
+        <div class="hint">dwg · dxf · shp(zip) · geojson<br>파일은 이 PC 브라우저 안에서만 읽습니다</div>
+        <input type="file" id="file" accept=".dwg,.dxf,.zip,.shp,.geojson,.json" multiple hidden>
       </div>
       <div id="siteBox"></div>
     </section>
-    <section class="card">
-      <h2>2. 사업 성격 <span class="hint">(해당하는 것만 체크)</span></h2>
-      <label class="check"><input type="checkbox" id="qHousing"> 7호 가목: 공동주택(아파트·연립·다세대) 사업 <span class="hint">광역상수도 호소 상류 1km 기준을 7,500㎡에서 5,000㎡로 낮춤</span></label>
-      <label class="check"><input type="checkbox" id="qSmallRiver"> 7호 라목: 관리청이 시행하는 소하천정비사업</label>
-      <label class="check"><input type="checkbox" id="qGrass"> 8호: 「초지법」 초지조성허가 신청 사업</label>
+    <section class="sec">
+      <h2><b>2</b>사업 성격 <span class="hint">해당하는 것만 체크</span></h2>
+      <label class="check"><input type="checkbox" id="qHousing"><span><em>7호 가목</em>공동주택(아파트·연립·다세대) 사업<small>광역상수도 호소 상류 1km 기준을 7,500㎡에서 5,000㎡로 낮춤</small></span></label>
+      <label class="check"><input type="checkbox" id="qSmallRiver"><span><em>7호 라목</em>관리청이 시행하는 소하천정비사업</span></label>
+      <label class="check"><input type="checkbox" id="qGrass"><span><em>8호</em>「초지법」 초지조성허가 신청 사업</span></label>
     </section>
-    <section class="card">
-      <h2>3. 판정</h2>
+    <section class="sec">
+      <h2><b>3</b>판정</h2>
       <button id="btnRun" class="btn primary wide" type="button" disabled>지역·지구 조회 · 판정</button>
       <div id="msg" class="msg" hidden></div>
     </section>
-    <section class="card" id="keyCard">
-      <h2>설정</h2>
-      <label class="field"><span>브이월드 인증키</span><input type="password" id="vkey" placeholder="생태자연도 도구와 같은 키 (자동으로 가져옴)"></label>
-      <div class="hint" id="keyNote"></div>
+    <section class="sec key-sec" id="keySec" hidden>
+      <h2>지도 키</h2>
+      <div class="hint" style="margin-bottom:6px">브이월드 인증키가 이 브라우저에 없습니다. 생태자연도 도구에서 키를 넣었으면 자동으로 가져오고, 아니면 여기 한 번만 넣으세요.</div>
+      <input type="password" id="vkey" class="inp" placeholder="브이월드 인증키" autocomplete="off">
     </section>
   </aside>
-  <main class="main">
-    <div id="map" class="map"></div>
-    <section class="result" id="result" hidden>
+  <main class="res card" id="resPane">
+    <div class="empty" id="empty">
+      <div class="empty-t">도면을 올리고 <b>판정</b>을 누르세요</div>
+      <ol>
+        <li>사업지구 경계가 있는 도면을 올리면 면적과 좌표계가 자동으로 잡힙니다.</li>
+        <li>해당하는 사업 성격만 체크합니다.</li>
+        <li>별표 4 항목별로 사업지구 안 면적, 최소 대상면적, 판정이 표로 나옵니다.</li>
+      </ol>
+    </div>
+    <div id="result" hidden>
       <div class="verdict" id="verdict"></div>
-      <div class="res-tools"><button id="btnCopy" class="btn" type="button">표 복사 (엑셀 붙여넣기)</button></div>
-      <table class="tbl" id="tbl"></table>
+      <div class="res-tools"><span class="hint" id="resInfo"></span><button id="btnCopy" class="btn small" type="button">표 복사 (엑셀 붙여넣기)</button></div>
+      <div class="tbl-wrap"><table class="tbl" id="tbl"></table></div>
       <div class="notes" id="notes"></div>
-    </section>
+    </div>
   </main>
+  <section class="mapcard card"><div id="map" class="map"></div></section>
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="vendor/ol.js"></script>
@@ -55,6 +70,6 @@
 <script src="vendor/jsts.min.js"></script>
 <script src="cad.js?v=20261217a"></script>
 <script src="backend.js?v=20261217a"></script>
-<script src="main.js?v=20261217c"></script>
+<script src="main.js?v=20261217d"></script>
 </body>
 </html>
