@@ -104,21 +104,20 @@
     let Ecount = 0;
     if (k === 'ext' || k === 'both') { Ecount = num(A.eL); if (A.base2 === 'y') E = Ecount; else if (Ecount > 0) flags.push(`확장 ${n3(Ecount)}km는 기존 도로가 왕복 2차로 미만이라 제5호 2)의 확장 길이에 넣지 않았습니다. 3)(신설 + 확장)의 확장에도 이 조건이 붙는지는 원문에 따로 없으니 협의기관에 확인하세요.`); }
     if (A.b4 === 'y') { const a = num(A.b4n), b = num(A.b4e); Nn += a; E += b; if (a || b) flags.push(`비고 4 합산: 같은 사업자가 동일 영향권역에서 하는 같은 종류 사업(신설 ${n3(a)}km, 확장 ${n3(b)}km)을 더했습니다. 준공된 선형사업은 합산에서 빼야 합니다 (비고 4 단서).`); }
-    let Uc = 0, U4 = 0, Ux = 0;
-    if (U > 0) { if (noCond() || A.w25 === 'y') Uc = U; else if (A.l4 === 'y') U4 = U; else Ux = U; }
-    if (Ux > 0) flags.push(`도시지역 신설 ${n3(Ux)}km는 폭 25m 미만이고 왕복 4차로도 아니라 길이에 넣지 않았습니다 (별표 3 제5호 1) 괄호, "이하 같다").`);
     const cross = Nn > 0 && U > 0 && k === 'new', rows = [];
+    let Uc = 0, U4 = 0, Ux = 0;
+    if (U > 0) { if (noCond() || A.w25 === 'y') Uc = U; else if (cross && A.l4 === 'y') U4 = U; else Ux = U; }
+    if (Ux > 0) flags.push(`도시지역 신설 ${n3(Ux)}km는 폭 25m 미만이라 길이에 넣지 않았습니다 (별표 3 제5호 1) 괄호, "이하 같다"). "왕복 4차로는 폭 25m 이상으로 본다"는 4)(도시 · 비도시에 걸친 신설)에만 적용합니다.`);
+    if (U4 > 0) flags.push(`도시지역 구간 ${n3(U4)}km는 폭 25m 미만이지만 왕복 4차로라 4) 계산에서만 폭 25m 이상으로 봤습니다 (4) 괄호). 1)에는 넣지 않았습니다.`);
     let i1 = 0, i2 = 0, i3 = 0, i4 = 0;
     if (k === 'new' && !cross && (Nn + Uc) > 0) i1 = (Nn + Uc) / 4;
     if (k === 'new' && !cross) {
       rows.push(['1) 4km 이상 신설', `${n3(Nn + Uc)}km ÷ 4km`, i1]);
-      if (U4 > 0) flags.push(`도시지역 신설 ${n3(U4)}km는 폭 25m 미만이지만 왕복 4차로 이상입니다. "왕복 4차로는 폭 25m 이상으로 본다"는 문구는 4)(도시 · 비도시에 걸친 신설)에 붙어 있어서, 도시지역 안에서만 하는 신설에도 적용되는지는 원문만으로 정할 수 없습니다. 길이에는 넣지 않았습니다.`);
     }
     if (cross) { i1 = (Nn + Uc) / 4; rows.push(['1) 4km 이상 신설', `${n3(Nn + Uc)}km ÷ 4km`, i1]); i4 = Nn / 4 + (Uc + U4) / 4; rows.push(['4) 도시 · 비도시에 걸친 신설', `${n3(Nn)} ÷ 4 + ${n3(Uc + U4)} ÷ 4`, i4]); }
     if (k === 'ext') { i2 = E / 10; rows.push(['2) 왕복 2차로 이상 기존 도로 10km 이상 확장', `${n3(E)}km ÷ 10km`, i2]); }
     if (k === 'both') {
       const Sn = Nn + Uc + U4;
-      if (U4 > 0) flags.push(`신설 중 도시지역 ${n3(U4)}km는 폭 25m 미만 왕복 4차로입니다. 4차로 간주 문구가 3)에도 적용되는지 원문에 없어, 이 길이를 넣은 값입니다. 빼면 수치가 줄어듭니다.`);
       if (Sn > 0) { i1 = (Nn + Uc) / 4; rows.push(['1) 신설만 따로 볼 때', `${n3(Nn + Uc)}km ÷ 4km`, i1]); }
       if (E > 0) { i2 = E / 10; rows.push(['2) 확장만 따로 볼 때', `${n3(E)}km ÷ 10km`, i2]); }
       i3 = Sn / 4 + E / 10; rows.push(['3) 신설 + 확장', `${n3(Sn)} ÷ 4 + ${n3(E)} ÷ 10`, i3]);
@@ -282,24 +281,24 @@
       ${note('도시지역으로 보는 곳', '<p>용도지구가 아니라 <b class="hl">용도지역</b>으로 나눕니다. 녹지지역도 도시지역입니다.</p><ul><li>국가 · 일반 · 도시첨단산업단지, 택지개발지구, 전원개발사업구역 등은 도시지역으로 봅니다 (「국토계획법」 제42조제1항).</li><li>"비도시지역"은 법에 정의가 없어 도시지역이 아닌 나머지로 읽습니다.</li></ul>', '「국토계획법」 제6조 · 제36조 · 제42조')}`,
     auto: true, next: () => 'lenNew',
   };
-  const w25Fields = () => ynField('w25', '도시지역 구간 폭이 25m 이상인가요?') + (A.w25 === 'n' ? ynField('l4', '왕복 4차로 이상인가요?', '4)에는 "왕복 4차로는 폭 25m 이상으로 본다"는 문구가 있음') : '');
-  const w25ok = () => A.w25 === 'y' || (A.w25 === 'n' && !!A.l4);
+  const w25Fields = (cr) => ynField('w25', '도시지역 구간 폭이 25m 이상인가요?') + (cr && A.w25 === 'n' ? ynField('l4', '왕복 4차로 이상인가요?', '도시 · 비도시에 걸친 신설(4))에서는 왕복 4차로를 폭 25m 이상으로 봄') : '');
+  const w25ok = (cr) => A.w25 === 'y' || (A.w25 === 'n' && (!cr || !!A.l4));
   S.lenNew = {
     ph: 1, q: '신설 길이', ans: () => { const e = calcEIA(); return e.Uc + e.U4 + e.Ux > 0 && e.Nn > 0 ? `비도시 ${n3(e.Nn)} · 도시 ${n3(e.Uc + e.U4 + e.Ux)}km` : `${n3(e.Nn + e.Uc + e.U4 + e.Ux)}km`; },
     html: () => {
       let f = '';
       if (noCond()) f = A.span === 'y' ? field('nN', '비도시지역 구간', '', 'km') + field('nU', '도시지역 구간', '', 'km') : field('nL', '신설 길이', '', 'km');
-      else if (A.zone === 'u') f = w25Fields() + field('nU', '신설 길이 (도시지역)', '', 'km');
+      else if (A.zone === 'u') f = w25Fields(false) + field('nU', '신설 길이 (도시지역)', '', 'km');
       else if (A.zone === 'n') f = field('nN', '신설 길이 (비도시지역)', '', 'km');
-      else f = field('nN', '비도시지역 구간', '', 'km') + field('nU', '도시지역 구간', '', 'km') + w25Fields();
+      else f = field('nN', '비도시지역 구간', '', 'km') + field('nU', '도시지역 구간', '', 'km') + w25Fields(true);
       return `<div class="kicker">${K1}</div><h2>신설 구간은 몇 km인가요?</h2><p class="lead">승인받으려는 사업의 길이입니다 (비고 2).</p><div class="fields">${f}</div>
         ${note('계산 방법', '<ul><li>1) 신설 길이 ÷ 4km ≥ 1</li><li>4) 도시 · 비도시에 걸치면 (비도시 ÷ 4km) + (도시 ÷ 4km) ≥ 1</li></ul><p>1)부터 순서대로 봅니다. 도시지역 구간은 폭 25m 이상(고속국도 · 자동차전용 · 지하도로는 조건 없음)일 때만 길이에 넣습니다.</p>', '별표 3 제5호 1) · 4), 비고 2')}`;
     },
     valid: () => {
       if (noCond()) return A.span === 'y' ? num(A.nN) + num(A.nU) > 0 : num(A.nL) > 0;
-      if (A.zone === 'u') return num(A.nU) > 0 && w25ok();
+      if (A.zone === 'u') return num(A.nU) > 0 && w25ok(false);
       if (A.zone === 'n') return num(A.nN) > 0;
-      return num(A.nN) + num(A.nU) > 0 && (num(A.nU) === 0 || w25ok());
+      return num(A.nN) + num(A.nU) > 0 && (num(A.nU) === 0 || w25ok(true));
     },
     next: () => 'b49',
   };
@@ -314,12 +313,12 @@
     ph: 1, q: '신설 · 확장 길이', ans: () => { const e = calcEIA(); return `신설 ${n3(e.Nn + e.Uc + e.U4 + e.Ux)} · 확장 ${n3(num(A.eL))}km`; },
     html: () => {
       const f = noCond() ? field('nL', '신설 길이', '', 'km')
-        : field('nN', '신설 중 비도시지역 구간', '', 'km') + field('nU', '신설 중 도시지역 구간', '없으면 비워 두기', 'km') + (num(A.nU) > 0 ? w25Fields() : '');
+        : field('nN', '신설 중 비도시지역 구간', '', 'km') + field('nU', '신설 중 도시지역 구간', '없으면 비워 두기', 'km') + (num(A.nU) > 0 ? w25Fields(false) : '');
       return `<div class="kicker">${K1}</div><h2>신설과 확장 길이를 각각 적어 주세요</h2><p class="lead">(신설 ÷ 4km) + (확장 ÷ 10km)의 합으로 봅니다.</p>
         <div class="fields">${f}${field('eL', '확장 길이', '차로 수가 늘어나는 구간', 'km')}${ynField('base2', '확장하는 기존 도로가 왕복 2차로 이상인가요?')}</div>
         ${note('신설 + 확장 (3))', `<p>${noCond() ? '이 도로는 폭 조건이 없어 신설 길이를 그대로 넣습니다.' : '신설 구간 중 도시지역은 폭 25m 이상일 때만 넣습니다 (1)의 "이하 같다").'}</p>`, '별표 3 제5호 3)')}`;
     },
-    valid: () => (noCond() ? num(A.nL) > 0 : num(A.nN) + num(A.nU) > 0 && (num(A.nU) === 0 || w25ok())) && num(A.eL) > 0 && !!A.base2,
+    valid: () => (noCond() ? num(A.nL) > 0 : num(A.nN) + num(A.nU) > 0 && (num(A.nU) === 0 || w25ok(false))) && num(A.eL) > 0 && !!A.base2,
     next: () => 'b49',
   };
   S.b49 = {
