@@ -15,6 +15,9 @@
   ol.proj.proj4.register(proj4);
 
   // ------------------------------------------------------------ 설정 (생태자연도 도구와 같은 주소라 같은 저장값 사용)
+  // 도로사업 판단 화면(road.html) 안에 끼워 넣을 때: ?embed=1 (상단 바 숨김), ?q1a=4 (1호 가목 사업 종류 미리 선택)
+  const QS = new URLSearchParams(location.search);
+  if (QS.get('embed')) document.documentElement.classList.add('embed');
   const cfg = (() => { try { return JSON.parse(localStorage.getItem('ecoCfg') || '{}') || {}; } catch (e) { return {}; } })();
   const vkey = () => String(cfg.vworldKey || '').replace(/[^0-9A-Za-z-]/g, '').toUpperCase();
   function saveKey(v) { cfg.vworldKey = String(v || '').replace(/[^0-9A-Za-z-]/g, '').toUpperCase(); try { const c = JSON.parse(localStorage.getItem('ecoCfg') || '{}') || {}; c.vworldKey = cfg.vworldKey; localStorage.setItem('ecoCfg', JSON.stringify(c)); } catch (e) { /* 무시 */ } }
@@ -490,6 +493,17 @@
     h += `<ul class="bigo-list">${li.map(x => `<li>${x}</li>`).join('')}</ul><div class="hint">비고는 해석에 따라 결과가 달라질 수 있습니다. 위 기준은 이 사이트의 계산 방식이며 최종 판단은 협의기관 의견을 따르세요.</div>`;
     $('#bigo').innerHTML = h;
     state.bigo = b;
+    publish(J, f, b);
+  }
+  // 판정 결과를 바깥 화면(도로사업 판단)에 넘겨줌
+  function publish(J, f, b) {
+    try {
+      const out = { total: state.total * f, factor: f, bigoFinal: b.final, bigoSum: b.sum,
+        terms: b.terms.map(t => ({ label: t.label, area: t.area, min: t.min })),
+        rows: ROWS.map((r, i) => ({ no: r.no, sub: r.sub, name: r.name, min: J[i].min, area: J[i].area, status: J[i].status })).filter(x => x.area > 0.005) };
+      window.SOP_RESULT = out;
+      if (window.parent !== window) window.parent.postMessage({ type: 'sopyeong-result', data: out }, location.origin);
+    } catch (e) { /* 무시 */ }
   }
 
   // 입력 바뀌면 다시 계산 (다시 받지 않음)
@@ -516,4 +530,5 @@
   function keyUi() { $('#keySec').hidden = !!vkey(); }
   $('#vkey').addEventListener('change', e => { saveKey(e.target.value); setBase(); keyUi(); if (vkey()) toast('키를 저장했습니다.'); });
   keyUi();
+  if (QS.get('q1a') && $('#q1a')) { $('#q1a').value = QS.get('q1a'); }
 })();

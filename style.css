@@ -191,3 +191,7 @@ button, input, select { font: inherit; letter-spacing: inherit; }
 .grp-box .mrow:has(select) { flex-direction: column; align-items: stretch; }
 
 .site .hole { font-size: 12px; font-weight: 700; color: var(--warn); margin: -4px 0 6px; }
+
+/* 도로사업 판단 화면 안에 끼워 넣을 때 */
+.embed .topbar { display: none; }
+.embed .app { height: 100%; padding-top: 12px; }
