@@ -4,26 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>도로사업 환경평가 대상 판단</title>
-<link rel="stylesheet" href="road.css?v=20261218b">
+<link rel="stylesheet" href="road.css?v=20261218c">
 </head>
 <body>
 <header class="top">
   <div class="top-in">
-    <div class="brand">도로사업 환경평가 대상 판단</div>
+    <div class="brand">환경평가 대상 판단</div>
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="road" class="on">도로사업 판단</button>
+      <button type="button" data-tab="small">소규모 판정</button>
+    </nav>
     <div class="top-right">
-      <a class="ghost" href="./" target="_blank">소규모 판정 도구</a>
       <button class="ghost" id="btnRestart" type="button">처음부터</button>
     </div>
   </div>
   <div class="phases" id="phases"></div>
 </header>
-<div class="wrap" id="wrap">
-  <aside class="trail">
-    <h4>지금까지 답한 내용</h4>
-    <ol id="trail"></ol>
-  </aside>
-  <main class="stage" id="stage"></main>
-</div>
-<script src="road.js?v=20261218b"></script>
+<section id="tabRoad">
+  <div class="wrap" id="wrap">
+    <aside class="trail">
+      <h4>지금까지 답한 내용</h4>
+      <ol id="trail"></ol>
+    </aside>
+    <main class="stage" id="stage"></main>
+  </div>
+</section>
+<section id="tabSmall" hidden>
+  <div class="sbar">
+    <div class="seg" id="seg">
+      <button type="button" data-sm="cad" class="on">도면으로 판정<small>dwg · dxf 올리기</small></button>
+      <button type="button" data-sm="in">면적 입력으로 판정<small>도면 없을 때</small></button>
+    </div>
+    <div class="ret" id="ret" hidden></div>
+  </div>
+  <div id="smCad" class="sm-cad"><iframe id="cadFrame" title="소규모 판정 도구 (도면)"></iframe></div>
+  <div id="smIn" class="sm-in" hidden>
+    <div class="sm-grid">
+      <div class="sm-card"><h3>지역 · 지구별 면적</h3><p class="lead">EIASS 협의서나 토지이용계획확인서의 면적을 그대로 넣으면 됩니다. 걸치는 곳만 적으세요.</p><div id="smForm"></div></div>
+      <div class="sm-card sticky" id="smRes"></div>
+    </div>
+  </div>
+</section>
+<script src="road-small.js?v=20261218c"></script>
+<script src="road.js?v=20261218c"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* 도로사업 환경평가 대상 판단 (질문을 따라가는 방식)
  * 근거: 환경영향평가법, 시행령 별표 2·3·4, 도로법, 국토계획법 (법제처 현행 원문 기준)
- * 소규모 환경영향평가 면적은 같은 사이트의 소규모 판정 도구(index.html)를 끼워 넣어 도면으로 계산한다. */
+ * 소규모 환경영향평가는 '소규모 판정' 탭에서 본다: 도면(소규모 판정 도구 index.html) 또는 면적 입력(road-small.js). */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -11,6 +11,9 @@
   const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(x) ? x : 0; };
 
   const A = {};          // 답
+  const SM = {};         // 소규모 면적 입력값 (마법사와 소규모 판정 탭이 같이 씀)
+  let lastCad = null;    // 도면 판정 도구에서 받은 마지막 결과
+  let tab = 'road', smMode = 'cad';
   let hist = [];         // 지나온 질문
   let cur = 'type';
   const PH = ['사업 성격', '규모', '환경영향평가', '조례 · 소규모', '결과'];
@@ -94,12 +97,17 @@
   ];
   const infraType = () => A.exec === 'ucp' || A.type === 'ucp' || A.infra === 'y';
   function calcSmall() {
+    const stOf = s => s.bigoFinal === '대상' ? 'yes' : s.bigoFinal === '제외' ? 'ex' : 'no';
     if (A.smode === 'cad') {
       const s = A.sop; if (!s) return { state: 'unk', d: '도면 판정 결과를 아직 받지 못했습니다.' };
-      const st = s.bigoFinal === '대상' ? 'yes' : s.bigoFinal === '제외' ? 'ex' : 'no';
-      return { state: st, src: 'cad', s, sum: s.bigoSum, terms: s.terms || [] };
+      return { state: stOf(s), src: 'cad', s, sum: s.bigoSum, terms: s.terms || [] };
     }
-    if (A.smode !== 'man') return { state: 'unk', d: '면적을 확인하지 않았습니다.' };
+    if (A.smode === 'man') {
+      const R = window.SmallInput.calc(SM), s = R.out;
+      if (!s.terms.length && !R.hits.length && !R.hitR && !R.hitG && !R.ex) return { state: 'unk', d: '입력한 면적이 없습니다.' };
+      return { state: stOf(s), src: 'in', s, sum: s.bigoSum, terms: s.terms, R };
+    }
+    if (A.smode !== 'old') return { state: 'unk', d: '면적을 확인하지 않았습니다.' };
     const notes = [];
     let rows = ZONES.map(z => ({ id: z[0], lab: z[1], th: z[2], g: z[3], urb: !!z[4], v: num(A[z[0]]) })).filter(x => x.v > 0);
     if (A.sanOnly !== 'y' && rows.some(x => x.g === 4)) { rows = rows.filter(x => x.g !== 4); notes.push('비고 8: 다른 법률 허가와 함께 시행하는 사업이라 제4호(산지)는 넣지 않았습니다.'); }
@@ -238,29 +246,27 @@
     auto: true, valid: () => A.ord && (A.ord !== 'y' || num(A.ordLen) > 0), next: () => 'smode',
   };
   S.smode = {
-    ph: 3, q: '소규모 면적 확인', ans: () => ({ cad: '노선 도면으로 판정', man: '직접 입력', skip: '나중에' })[A.smode],
-    html: () => `<div class="kicker">4단계 · 소규모 환경영향평가</div><h2>용도지역별 면적을 알고 있나요?</h2><p class="lead">소규모 환경영향평가는 길이가 아니라 <b>용도지역별 사업계획 면적</b>으로 봅니다.</p>
-      <div class="opts">${opt('smode', 'cad', '모르겠어요', '사업노선 도면(dwg · dxf)을 올려서 판정할게요')}${opt('smode', 'man', '알고 있어요', '용도지역별 면적을 직접 적을게요')}${opt('smode', 'skip', '나중에 할게요', '지금은 건너뛰기')}</div>
+    ph: 3, q: '소규모 면적 확인', ans: () => ({ cad: '노선 도면으로 판정', man: '면적 입력으로 판정', skip: '나중에' })[A.smode],
+    html: () => `<div class="kicker">4단계 · 소규모 환경영향평가</div><h2>사업노선 도면이 있나요?</h2><p class="lead">소규모 환경영향평가는 길이가 아니라 <b>용도지역 · 지역 · 지구별 사업계획 면적</b>으로 봅니다.</p>
+      <div class="opts cols2">${opt('smode', 'cad', '도면이 있어요', '사업노선 dwg · dxf를 올리면 용도지역 · 지역 · 지구를 자동으로 조회합니다 (소규모 판정 탭으로 이동)')}${opt('smode', 'man', '도면 없이 면적만 적을게요', 'EIASS 협의서나 토지이용계획확인서에 나온 면적을 그대로 입력')}${opt('smode', 'skip', '나중에 할게요', '지금은 건너뛰기')}</div>
       ${note('소규모는 "환경영향평가가 아니면" 봅니다', '<p>보전용도지역에서 하는 개발사업 중 <b class="hl">환경영향평가 대상이 아닌 사업</b>이 소규모 대상입니다 (두 조건 모두). 별표 4에는 도로 전용 항목이 없어 용도지역별 면적으로 판단합니다.</p><ul><li>도시지역 6만㎡ (녹지 1만㎡), 보전관리 5천, 생산관리 7,500, 계획관리 1만, 농림 7,500, 자연환경보전 5천, 개발제한구역 5천㎡ 등</li><li>둘 이상 지역에 걸치면 (면적 ÷ 기준)의 합이 1 이상이면 대상 (비고 9)</li></ul>', '환경영향평가법 제43조, 시행령 별표 4')}`,
     auto: true, next: () => A.smode === 'cad' ? 'scad' : A.smode === 'man' ? 'sman' : 'result',
   };
   S.sman = {
-    ph: 3, q: '용도지역 면적', ans: () => { const r = calcSmall(); return r.state === 'yes' ? '소규모 대상' : '소규모 아님'; },
-    html: () => `<div class="kicker">4단계 · 소규모 환경영향평가</div><h2>용도지역별 사업계획 면적을 적어 주세요</h2><p class="lead">걸치는 지역만 적으면 됩니다. 겹치는 땅은 기준이 작은 쪽 한 곳에만 넣어 주세요.</p>
-      <div class="fields">${ZONES.slice(0, 7).map(z => field(z[0], z[1], `기준 ${n0(z[2])}㎡`, '㎡')).join('')}</div>
-      <div class="grp-t" style="margin-top:18px">그 밖의 지역 · 지구</div><div class="fields">${ZONES.slice(7).map(z => field(z[0], z[1], `기준 ${n0(z[2])}㎡`, '㎡')).join('')}
-      ${infraType() ? '' : ynField('infra', '도시 · 군계획시설(기반시설)로 시행하나요?', '도시지역 6만㎡ 기준은 이때만 적용')}${ynField('sanOnly', '산지전용허가 등만 받아서 시행하나요?', '아니오면 산지(4호)는 빼고 계산 (비고 8)')}</div>
-      ${note('직접 입력은 간단 계산입니다', '<p>겹침 제거(비고 2)나 인접 사업 합산(비고 11)까지 정확히 보려면 <b class="hl">도면으로 판정</b>하는 쪽이 낫습니다.</p>', '별표 4 비고 2 · 8 · 9')}`,
+    ph: 3, q: '면적 입력 판정', wide: true, ans: () => { const r = calcSmall(); return r.state === 'yes' ? `소규모 대상 (합 ${n3(r.sum)})` : r.state === 'ex' ? '제외 사업' : r.state === 'unk' ? '입력 없음' : `소규모 아님 (합 ${n3(r.sum)})`; },
+    html: () => {
+      if (SM.q1a === undefined && infraType()) SM.q1a = '4';
+      return `<div class="kicker">4단계 · 소규모 환경영향평가 · 면적 입력</div><h2>지역 · 지구별 면적을 적어 주세요</h2><p class="lead">걸치는 곳만 적으면 오른쪽 판정이 바로 바뀝니다. 같은 입력이 <b>소규모 판정</b> 탭에도 그대로 들어갑니다.</p>
+      <div class="sm-grid in-stage"><div>${window.SmallInput.form(SM)}</div><div class="sm-card sticky" id="wzRes">${window.SmallInput.result(SM).html}</div></div>`;
+    },
     valid: () => true, next: () => 'result',
   };
   S.scad = {
-    ph: 3, q: '도면 판정', ans: () => A.sop ? `${A.sop.bigoFinal} (면적 ${n2(A.sop.total)}㎡)` : '결과 없음', wide: true,
-    html: () => {
-      const q1a = infraType() ? '&q1a=4' : '';
-      return `<div class="kicker">4단계 · 소규모 환경영향평가</div><h2>사업노선 도면을 올리고 판정을 눌러 주세요</h2><p class="lead">아래는 소규모 판정 도구입니다. 왼쪽에서 도면을 올리고 <b>지역 · 지구 조회 · 판정</b>을 누르면 결과가 자동으로 이쪽으로 넘어옵니다.</p>
-        <iframe class="cad-frame" id="cadFrame" src="./?embed=1${q1a}"></iframe>
-        <div class="cad-res ${A.sop ? 'got' : ''}" id="cadRes">${cadSummary()}</div>`;
-    },
+    ph: 3, q: '도면 판정', ans: () => A.sop ? `${A.sop.bigoFinal} (면적 ${n2(A.sop.total)}㎡)` : '결과 없음',
+    html: () => `<div class="kicker">4단계 · 소규모 환경영향평가 · 도면</div><h2>소규모 판정 탭에서 도면을 올려 주세요</h2><p class="lead">위쪽 <b>소규모 판정</b> 탭에서 사업노선 도면을 올리고 <b>지역 · 지구 조회 · 판정</b>을 누른 뒤, <b>이 결과로 계속</b>을 누르면 여기로 돌아옵니다.</p>
+        <button type="button" class="btn pri" data-act="gocad">소규모 판정 탭 열기</button>
+        <div class="cad-res ${A.sop ? 'got' : ''}" id="cadRes">${cadSummary()}</div>
+        ${note('도면이 없으면', '<p>이전으로 돌아가 <b class="hl">도면 없이 면적만 적을게요</b>를 고르면 면적 입력만으로 판정합니다.</p>')}`,
     valid: () => !!A.sop, next: () => 'result',
   };
   function cadSummary() {
@@ -294,6 +300,7 @@
       if (small) {
         let body = '';
         if (small.src === 'cad') body = `<div class="line">도면 판정 결과: 사업계획 면적 <b>${n2(small.s.total)}㎡</b>, 비고 9 합산 <b>${n3(small.sum)}</b></div><table class="calc"><tr><th>지역 · 지구 (겹침 제거)</th><th style="text-align:right">면적(㎡)</th><th style="text-align:right">기준(㎡)</th><th style="text-align:right">면적 ÷ 기준</th></tr>${small.terms.map(t => `<tr class="${t.area >= t.min ? 'hit' : ''}"><td>${esc(t.label)}</td><td class="n">${n2(t.area)}</td><td class="n">${n0(t.min)}</td><td class="n">${n3(t.area / t.min)}</td></tr>`).join('') || '<tr><td colspan="4">걸치는 지역 · 지구 없음</td></tr>'}</table>`;
+        else if (small.src === 'in') body = `<div class="line">면적 입력 판정: 사업계획 면적 <b>${n2(small.s.total)}㎡</b>, 비고 9 합산 <b>${n3(small.sum)}</b>${small.R.hits.length ? ` · 본표 기준 이상: ${small.R.hits.map(o => esc(o.r.no + '호' + (o.r.sub ? ' ' + o.r.sub + '목' : '') + ' ' + o.r.name)).join(', ')}` : ''}</div><table class="calc"><tr><th>지역 · 지구</th><th style="text-align:right">면적(㎡)</th><th style="text-align:right">기준(㎡)</th><th style="text-align:right">면적 ÷ 기준</th></tr>${small.terms.map(t => `<tr class="${t.area >= t.min ? 'hit' : ''}"><td>${esc(t.label)}</td><td class="n">${n2(t.area)}</td><td class="n">${n0(t.min)}</td><td class="n">${n3(t.area / t.min)}</td></tr>`).join('') || '<tr><td colspan="4">합산할 면적 없음</td></tr>'}</table>${small.R.skipped.length ? `<div class="line" style="font-size:13.5px;color:#4b5563">· 합산에서 뺀 항목: ${small.R.skipped.map(esc).join(', ')}</div>` : ''}${small.R.warns.map(x => `<div class="line" style="font-size:13.5px;color:#b3261e">· ${x}</div>`).join('')}`;
         else if (small.src === 'man') body = `<table class="calc"><tr><th>지역</th><th style="text-align:right">면적(㎡)</th><th style="text-align:right">기준(㎡)</th><th style="text-align:right">면적 ÷ 기준</th></tr>${small.rows.map(x => `<tr class="${x.r >= 1 ? 'hit' : ''}"><td>${esc(x.lab)}</td><td class="n">${n0(x.v)}</td><td class="n">${n0(x.th)}</td><td class="n">${n3(x.r)}</td></tr>`).join('') || '<tr><td colspan="4">입력한 면적 없음</td></tr>'}${small.rows.length > 1 ? `<tr><td colspan="3" style="text-align:right">비고 9 합</td><td class="n"><b>${n3(small.sum)}</b></td></tr>` : ''}</table>${small.notes.map(x => `<div class="line" style="font-size:13.5px;color:#4b5563">· ${x}</div>`).join('')}`;
         else body = `<div class="line">${small.d}</div>`;
         h += card(5, '소규모 환경영향평가', small.state === 'yes' ? tag('대상', 'y') : small.state === 'unk' ? tag('미확인', 'm') : small.state === 'ex' ? tag('제외', 'm') : tag('대상 아님', 'n'), body, '환경영향평가법 제43조, 시행령 별표 4');
@@ -330,15 +337,70 @@
     draw();
     if (f) { const el = document.querySelector(`[data-f="${f}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* 무시 */ } } }
   }
-  function next() { const st = S[cur]; const n = st.next(); if (!n) return; hist.push(cur); cur = n; draw(); }
+  function next() { const st = S[cur]; const n = st.next(); if (!n) return; hist.push(cur); cur = n; draw(); if (cur === 'scad' && !A.sop) showTab('small', 'cad'); }
   function back() { if (!hist.length) return; cur = hist.pop(); draw(); }
-  function restart() { Object.keys(A).forEach(k => delete A[k]); hist = []; cur = 'type'; draw(); }
+  function restart() { Object.keys(A).forEach(k => delete A[k]); Object.keys(SM).forEach(k => delete SM[k]); hist = []; cur = 'type'; draw(); if (tab === 'small') { $('#smForm').innerHTML = window.SmallInput.form(SM); smRes(); retBar(); } }
+
+  // ------------------------------------------------------------ 탭: 도로사업 판단 / 소규모 판정
+  function showTab(t, mode) {
+    tab = t; if (mode) smMode = mode;
+    document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    $('#tabRoad').hidden = t !== 'road'; $('#tabSmall').hidden = t !== 'small';
+    $('#phases').hidden = t !== 'road'; $('#btnRestart').hidden = t !== 'road';
+    document.body.classList.toggle('tab-small', t === 'small');
+    document.body.classList.toggle('tab-cad', t === 'small' && smMode === 'cad');
+    if (t === 'small') {
+      document.querySelectorAll('#seg [data-sm]').forEach(b => b.classList.toggle('on', b.dataset.sm === smMode));
+      $('#smCad').hidden = smMode !== 'cad'; $('#smIn').hidden = smMode !== 'in';
+      const fr = $('#cadFrame');
+      if (smMode === 'cad' && !fr.getAttribute('src')) fr.setAttribute('src', './?embed=1' + (infraType() ? '&q1a=4' : ''));
+      if (smMode === 'in') { if (SM.q1a === undefined && infraType()) SM.q1a = '4'; $('#smForm').innerHTML = window.SmallInput.form(SM); smRes(); }
+      retBar();
+    } else draw();
+    window.scrollTo({ top: 0 });
+  }
+  function smRes() { const el = $('#smRes'); if (el) el.innerHTML = window.SmallInput.result(SM).html; const w = $('#wzRes'); if (w) w.innerHTML = window.SmallInput.result(SM).html; }
+  const waiting = () => ['smode', 'scad', 'sman'].includes(cur);
+  function retBar() {
+    const el = $('#ret');
+    if (!waiting()) { el.hidden = true; return; }
+    el.hidden = false;
+    if (smMode === 'cad') {
+      el.innerHTML = lastCad ? `<span><b>도면 판정 결과</b> ${esc(lastCad.bigoFinal)} · 면적 ${n2(lastCad.total)}㎡ · 비고 9 합 ${n3(lastCad.bigoSum)}</span><button type="button" class="btn pri" data-ret="cad">이 결과로 도로사업 판단 계속</button>`
+        : '<span>도로사업 판단 4단계에서 왔습니다. 도면을 올리고 <b>판정</b>을 누르면 여기에 계속 버튼이 생깁니다.</span>';
+    } else {
+      const R = window.SmallInput.calc(SM);
+      el.innerHTML = `<span><b>면적 입력 판정</b> ${esc(R.final)} · 비고 9 합 ${n3(R.sum)}</span><button type="button" class="btn pri" data-ret="in">이 결과로 도로사업 판단 계속</button>`;
+    }
+  }
+  function backToRoad(mode) {
+    const i = hist.indexOf('smode');
+    if (i >= 0) hist = hist.slice(0, i + 1); else if (cur === 'smode') hist.push('smode');
+    if (mode === 'cad') { A.smode = 'cad'; A.sop = lastCad; hist.push('scad'); } else { A.smode = 'man'; hist.push('sman'); }
+    cur = 'result';
+    showTab('road');
+  }
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+  $('#seg').addEventListener('click', e => { const b = e.target.closest('[data-sm]'); if (b) showTab('small', b.dataset.sm); });
+  $('#ret').addEventListener('click', e => { const b = e.target.closest('[data-ret]'); if (b) backToRoad(b.dataset.ret); });
+  // 면적 입력 (마법사 안과 소규모 판정 탭 공통)
+  const onSm = (e, full) => {
+    const k = e.target.dataset && e.target.dataset.s; if (!k) return;
+    SM[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (full && (k === 'qHousing')) { // 기준 면적 표시가 바뀜
+      document.querySelectorAll('.sm-form').forEach(f => { f.outerHTML = window.SmallInput.form(SM); });
+    }
+    smRes(); if (tab === 'small') retBar();
+  };
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.s && e.target.type !== 'checkbox') onSm(e, false); });
+  document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.s) onSm(e, true); });
 
   $('#stage').addEventListener('click', e => {
     const b = e.target.closest('[data-n],[data-act]'); if (!b) return;
     if (b.dataset.act) {
       const a = b.dataset.act;
       if (a === 'next') next(); else if (a === 'back') back(); else if (a === 'restart') restart(); else if (a === 'print') window.print();
+      else if (a === 'gocad') showTab('small', 'cad');
       else if (a === 'split') { A.split = A.split === 'unk' ? '' : 'unk'; draw(); }
       return;
     }
@@ -368,7 +430,9 @@
   // 소규모 판정 도구(끼워 넣은 화면)에서 결과 받기
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'sopyeong-result') return;
-    A.sop = e.data.data;
+    lastCad = e.data.data;
+    if (A.smode === 'cad') A.sop = lastCad;
+    if (tab === 'small') retBar();
     if (cur === 'scad') { const box = $('#cadRes'); if (box) { box.innerHTML = cadSummary(); box.classList.add('got'); } const btn = document.querySelector('[data-act="next"]'); if (btn) btn.disabled = false; }
   });
   draw();
