@@ -55,7 +55,7 @@
   const REF = { name: '참고', src: [] };
 
   // ------------------------------------------------------------ 지도
-  const srcSite = new ol.source.Vector(), srcZone = new ol.source.Vector();
+  const srcSite = new ol.source.Vector(), srcZone = new ol.source.Vector(), srcJoin = new ol.source.Vector();
   const baseLayer = new ol.layer.Tile({ zIndex: 0 });
   function setBase() {
     const k = vkey();
@@ -65,6 +65,7 @@
   const zoneStyle = f => { const r = ROWS[f.get('ri')]; const c = r ? r.col : '#bbb'; const n = parseInt(c.slice(1), 16), rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; return new ol.style.Style({ fill: new ol.style.Fill({ color: `rgba(${rgb},0.38)` }), stroke: new ol.style.Stroke({ color: c, width: 1 }) }); };
   const map = new ol.Map({ target: 'map', layers: [baseLayer,
     new ol.layer.VectorImage({ source: srcZone, style: zoneStyle, zIndex: 2 }),
+    new ol.layer.Vector({ source: srcJoin, zIndex: 3.5, style: f => f.get('k') === 'fill' ? new ol.style.Style({ fill: new ol.style.Fill({ color: 'rgba(255,140,0,0.35)' }), stroke: new ol.style.Stroke({ color: '#FF8C00', width: 1 }) }) : new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#0066FF', width: 3, lineDash: [6, 4] }) }) }),
     new ol.layer.Vector({ source: srcSite, zIndex: 3, style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#E00000', width: 2.5 }), fill: new ol.style.Fill({ color: 'rgba(224,0,0,0.04)' }) }) })],
   view: new ol.View({ center: ol.proj.fromLonLat([127.8, 36.3]), zoom: 7 }) });
   const legendEl = document.createElement('div'); legendEl.className = 'legend'; legendEl.hidden = true; $('#map').appendChild(legendEl);
@@ -119,7 +120,7 @@
       s.layers = (j.layers || []).map(l => ({ name: l.name, count: l.count, closed: l.closed || 0, types: l.types, checked: false }));
       autoLayers(s.layers);
       const total = s.layers.reduce((a, l) => a + l.count, 0);
-      s.outline = total > 500; s.gap = 5;
+      s.outline = total > 3000; s.gap = 5;   // 선이 아주 많은 도면만 외곽선 모드 (그 밖에는 끊긴 선 자동 연결)
       if (s.outline) s.layers.forEach(l => { l.checked = Object.keys(l.types || {}).some(t => t !== 'Point'); });
       await rebuild(s, false);
     } catch (e) { s.busy = ''; s.error = e.message; renderSites(); toast(file.name + ': ' + e.message, 'error'); }
@@ -132,7 +133,7 @@
       await new Promise(r => setTimeout(r, 10));
       if (!keepCrs) {
         s.busy = '좌표계 판정 중...'; renderSites();
-        const c = EcoBackend.crsCandidates(s.fileId, names, { outline: s.outline, gap: s.gap, holes: s.holes !== false });
+        const c = EcoBackend.crsCandidates(s.fileId, names, { outline: s.outline, gap: s.gap, holes: s.holes !== false, join: s.join !== false });
         s.cands = c.candidates || [];
         if (!s.cands.length) throw new Error('좌표계 후보를 찾지 못했습니다. 도면 좌표를 확인하세요.');
         s.crsIdx = await pickCrs(s.cands);
@@ -140,19 +141,30 @@
       s.busy = '도형 만드는 중...'; renderSites();
       await new Promise(r => setTimeout(r, 10));
       const c = s.cands[s.crsIdx];
-      const r = EcoBackend.buildSite(s.fileId, names, c.key, c.scale == null ? 1 : c.scale, { outline: s.outline, gap: s.gap, holes: s.holes !== false });
-      s.geometry = r.geometry; s.area = r.area; s.holeInfo = r.holes; s.busy = '';
+      const r = EcoBackend.buildSite(s.fileId, names, c.key, c.scale == null ? 1 : c.scale, { outline: s.outline, gap: s.gap, holes: s.holes !== false, join: s.join !== false });
+      s.geometry = r.geometry; s.area = r.area; s.holeInfo = r.holes; s.joinInfo = r.join || null; s.busy = '';
       draw(true); renderSites();
     } catch (e) { s.busy = ''; s.error = e.message; s.geometry = null; draw(); renderSites(); toast(e.message, 'error'); }
   }
   function draw(fit) {
-    srcSite.clear();
-    sites.filter(s => s.geometry).forEach(s => srcSite.addFeature(read5186(s.geometry)));
+    srcSite.clear(); srcJoin.clear();
+    sites.filter(s => s.geometry).forEach(s => { srcSite.addFeature(read5186(s.geometry)); const ji = s.joinInfo; if (ji && ji.fill) { const f = read5186(ji.fill); f.set('k', 'fill'); srcJoin.addFeature(f); } if (ji && ji.lines && ji.n) srcJoin.addFeature(read5186(ji.lines)); });
     $('#btnRun').disabled = !sites.some(s => s.geometry);
     const tot = sites.filter(s => s.geometry).reduce((a, s) => a + (s.area || 0), 0);
     $('#siteSum').hidden = !tot; $('#siteSum').textContent = '도면 면적 ' + fmt(tot) + '㎡';
     if (fit && srcSite.getFeatures().length) map.getView().fit(srcSite.getExtent(), { padding: [50, 50, 50, 50], maxZoom: 18, duration: 250 });
     state = null; $('#result').hidden = true; $('#empty').hidden = false; srcZone.clear(); legendEl.hidden = true; $('#msg').hidden = true;
+  }
+  // 끊긴 선 자동 연결 안내: 몇 곳을 이었는지, 긴 연결(5m 이상)은 길이까지, 못 닫혀 틈 메우기로 채운 면적
+  function joinNote(s) {
+    const ji = s.joinInfo; if (!ji) return '';
+    if (ji.skipped) return '<div class="hole">선이 너무 많아 끊긴 선 자동 연결은 건너뜀 · 경계선 레이어만 골라 주세요</div>';
+    if (!ji.n && !ji.fillArea) return '';
+    const long = (ji.lens || []).filter(l => l >= 5).sort((a, b) => b - a);
+    let t = '끊긴 곳 ' + ji.n + '곳 자동 연결 (지도에 파란 점선)';
+    if (long.length) t += '<br>5m 넘게 이은 곳 ' + long.length + '곳 · 가장 긴 곳 ' + fmt(long[0]) + 'm';
+    if (ji.fillArea > 0) t += '<br>선으로 못 닫힌 곳 ' + fmt(ji.fillArea) + '㎡는 틈 메우기로 채움 (주황)';
+    return '<div class="hole">' + t + '<br>도면과 다르면 레이어를 다시 고르거나 아래에서 끄세요</div>';
   }
   function renderSites() {
     $('#siteBox').innerHTML = sites.map(s => {
@@ -161,9 +173,10 @@
       const sgg = s.cands && s.cands[s.crsIdx] && s.cands[s.crsIdx].sgg;
       return `<div class="site"><div class="row"><span class="nm">${esc(s.name)}</span><button class="x" data-del="${s.id}" type="button">삭제</button></div>
         ${s.busy ? `<div class="busy">${esc(s.busy)}</div>` : ''}${s.error ? `<div class="err">${esc(s.error)}</div>` : ''}
-        ${s.geometry ? `<div class="area">${fmt(s.area)}<small>㎡</small></div>${s.holeInfo ? `<div class="hole">안쪽 제외 영역 ${s.holeInfo.n}개 · ${fmt(s.holeInfo.area)}㎡ 뺌</div>` : ''}${sgg ? `<div class="hint">${esc(sgg)}</div>` : ''}` : ''}
+        ${s.geometry ? `<div class="area">${fmt(s.area)}<small>㎡</small></div>${s.holeInfo ? `<div class="hole">안쪽 제외 영역 ${s.holeInfo.n}개 · ${fmt(s.holeInfo.area)}㎡ 뺌</div>` : ''}${joinNote(s)}${sgg ? `<div class="hint">${esc(sgg)}</div>` : ''}` : ''}
         ${cs ? `<div class="lbl">좌표계</div><select data-crs="${s.id}">${cs}</select>` : ''}
         ${ly ? `<details><summary>레이어 (${s.layers.filter(l => l.checked).length} / ${s.layers.length} 선택)</summary><div class="lyr">${ly}</div>
+          <label class="check"><input type="checkbox" data-join="${s.id}" ${s.join !== false ? 'checked' : ''}><span>끊긴 선 자동 연결</span></label>
           <label class="check"><input type="checkbox" data-outline="${s.id}" ${s.outline ? 'checked' : ''}><span>외곽선으로 합치기 (선이 많은 도면)</span></label>
           <label class="check"><input type="checkbox" data-holes="${s.id}" ${s.holes !== false ? 'checked' : ''}><span>안쪽 닫힌 선은 빼기 (가운데 제외 구역)</span></label></details>` : ''}</div>`;
     }).join('') + (sites.length > 1 ? '<div class="hint" style="margin-top:8px">여러 도면은 합쳐서 하나의 사업계획 면적으로 봅니다</div>' : '');
@@ -173,6 +186,7 @@
     if (t.dataset.crs) { const s = sites.find(x => x.id == t.dataset.crs); s.crsIdx = Number(t.value); rebuild(s, true); }
     else if (t.dataset.li != null) { const s = sites.find(x => x.id == t.dataset.sid); s.layers[Number(t.dataset.li)].checked = t.checked; rebuild(s, false); }
     else if (t.dataset.outline) { const s = sites.find(x => x.id == t.dataset.outline); s.outline = t.checked; rebuild(s, false); }
+    else if (t.dataset.join) { const s = sites.find(x => x.id == t.dataset.join); s.join = t.checked; rebuild(s, true); }
     else if (t.dataset.holes) { const s = sites.find(x => x.id == t.dataset.holes); s.holes = t.checked; rebuild(s, true); }
   });
   $('#siteBox').addEventListener('click', e => { const d = e.target.dataset && e.target.dataset.del; if (!d) return; const i = sites.findIndex(x => x.id == d); if (i >= 0) sites.splice(i, 1); renderSites(); draw(); });
