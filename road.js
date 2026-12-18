@@ -25,7 +25,7 @@
     nonmgr: ['도로관리청이 아닌 자가 시행', '도로관리청의 공사 시행 허가를 받아 시행 (LH, 지방공사, 개발사업자 등)', '「도로법」 제36조'],
     ucp: ['도시 · 군계획시설사업으로 시행', '도시 · 군관리계획으로 결정된 도로를 실시계획 인가로 시행', '「국토계획법」 제86조 · 제88조'],
     part: ['다른 개발사업의 일부', '산업단지 · 택지 · 도시개발 · 송전선로 등 다른 사업 안의 도로', '별표 3 비고 1 · 5 · 6'],
-    other: ['임도 · 농어촌도로 · 사도', '「도로법」 · 「국토계획법」 도로가 아닌 도로', '별표 3 제12호 나목'],
+    other: ['임도 · 농어촌도로 · 사도', '「도로법」 제10조 도로가 아닌 도로', '별표 3 제12호 나목 · 제5호'],
     ppp: ['민자도로', '「사회기반시설에 대한 민간투자법」에 따른 사업', '협의 시기 확인 필요'],
   };
   const ROADS = {
@@ -33,7 +33,7 @@
     prov: ['지방도', '「도로법」 제10조제4호'], natSup: ['국가지원지방도', '「도로법」 제15조제2항'], si: ['시도', '「도로법」 제10조제5호'], gun: ['군도', '「도로법」 제10조제6호'], gu: ['구도', '「도로법」 제10조제7호'],
     uGen: ['일반도로', '「국토계획법 시행령」 제2조제2항제1호 가목', 'ucp'], uExp: ['자동차전용도로', '같은 호 나목', 'ucp'], uPed: ['보행자전용도로', '같은 호 다목', 'ucp'], uPri: ['보행자우선도로', '같은 호 라목', 'ucp'],
     uBike: ['자전거전용도로', '같은 호 마목', 'ucp'], uHigh: ['고가도로', '같은 호 바목', 'ucp'], uUnder: ['지하도로', '같은 호 사목', 'ucp'],
-    forest: ['임도', '「산림자원법」 제2조제1호라목', 'x'], farm: ['농어촌도로', '「농어촌도로 정비법」', 'x'], private: ['사도', '「사도법」', 'x'],
+    forest: ['임도', '「산림자원법」 제2조제1호라목', 'x'], farm: ['농어촌도로', '「농어촌도로 정비법」', 'o'], private: ['사도', '「사도법」', 'o'],
   };
   // 도로관리청별로 시행할 수 있는 도로 (「도로법」 제23조 · 제31조제2항 · 제112조)
   const MGR = {
@@ -89,6 +89,8 @@
       return { forest: true, idx, state: idx >= 1 ? 'yes' : 'no', which: idx >= 1 ? [P ? '제12호 나목 2)' : '제12호 나목 1)'] : [], rows: [[P ? '임도 (공익용산지) 4km 이상' : '임도 노선 총길이 8km 이상', `${n3(L)}km / ${th}km`, idx]], flags };
     }
     if (!is5()) return { na: true, idx: 0, state: 'na', rows: [], which: [], flags: [`${rd()[0]}는 「도로법」 제2조제1호 도로(제10조의 7가지)도 「국토계획법」 제2조제13호 도로도 아니어서 별표 3 제5호로 보지 않았습니다. 도시 · 군계획시설로 결정된 도로라면 처음으로 돌아가 '도시 · 군계획시설사업'을 고르세요.`] };
+    if (A.road === 'farm') flags.push('농어촌도로: 노선 지정 · 공고로 도로에 관한 도시 · 군관리계획 결정이 의제되어(「농어촌도로 정비법」 제12조제1항제6호) 「국토계획법」 도로로 보고 제5호를 적용했습니다. 협의 시기는 원문에 직접 적혀 있지 않으니 협의기관에 확인하세요.');
+    if (A.road === 'private') flags.push('사도: 「사도법」 도로가 별표 3 제5호(「도로법」 제2조제1호, 「국토계획법」 제2조제13호)에 드는지 원문만으로 정할 수 없습니다. 같은 길이 기준으로 계산한 참고값입니다.');
     const k = kindEff();
     if (k === 'none') return { na: true, idx: 0, state: 'na', rows: [], which: [], flags: ['폭만 넓히고 노선이 그대로면 비고 7의 "신설"(노선 변경 · 새 지역 개설)도 "확장"(차로 수 증가)도 아니어서 제5호 길이에 들어가지 않습니다.'] };
     let Nn = 0, U = 0, E = 0;
@@ -135,14 +137,18 @@
     if (A.who === 'part' && A.partKind === 'ind') return '산업단지개발사업(별표 3 제2호)의 협의 요청시기를 따름 (비고 5)';
     if ((A.who === 'part' && A.partKind === 'deem') || A.deem === 'y') return `의제하려는 주된 사업${A.deemName ? '(' + esc(A.deemName) + ')' : ''}의 승인등 전 (별표 3 비고 1)`;
     if (A.road === 'forest') return '임도시설의 설치 전 (「산림자원법」 제9조제1항)';
+    if (A.road === 'farm') return '확인 필요 (노선 지정 · 공고로 인 · 허가가 의제되므로 그 전으로 보임, 「농어촌도로 정비법」 제9조 · 제12조, 비고 1)';
+    if (A.road === 'private') return '확인 필요 (「사도법」 개설 허가 등)';
     if (A.who === 'mgr') return '도로구역의 결정 전 (「도로법」 제25조)';
     if (A.who === 'nonmgr') return '공사 시행의 허가 전 (「도로법」 제36조)';
     if (A.who === 'ucp') return '실시계획의 인가 전 (「국토계획법」 제88조제2항)';
-    if (A.who === 'ppp') return '확인 필요 (민자도로의 협의 요청시기는 아직 정리하지 않았습니다)';
+    if (A.who === 'ppp') return '공사 시행의 허가 전 (「도로법」 제36조)으로 적용한 사례가 많음. 확인 필요';
     return '-';
   }
   function timingNote() {
     if (A.who === 'ucp' && A.ucpWho !== 'desig') return '「국토계획법」 제88조제2항은 국토교통부장관 · 시 · 도지사 · 대도시 시장을 인가 대상에서 뺍니다. 시행자가 이들이면 받을 "인가"가 없으므로 협의 시기를 협의기관에 확인하세요.';
+    if (A.who === 'ppp') return 'EIASS 민자도로 평가서 다수(발안~남양, 서부내륙, 봉담~송산 등)가 "관리청이 아닌 자가 시행하는 경우: 공사 시행의 허가 전" 행을 적용했습니다. 일부는 가) · 나) · 다)를 모두 적고 어느 것을 적용했는지 밝히지 않았습니다.';
+    if (A.who === 'mgr' && A.mgrWho === 'ex') return '한국도로공사 고속국도 평가서 중에는 관리청이 아닌 자(나목, 공사 시행 허가 전)를 인용한 사례도 있습니다 (광주~나주 ME2016E003). 대행 범위를 확인하세요.';
     if (A.who === 'nonmgr') return '「도로법」 제36조제1항 단서(타공작물 관리자, 상급도로관리청의 접속구간, 경미한 유지 · 관리)에 해당해 허가 없이 시행하면 협의 시기를 따로 확인하세요.';
     return '';
   }
@@ -224,7 +230,7 @@
     html: () => `<div class="kicker">${K0}</div><h2>시행자는 어떤 기관인가요?</h2><p class="lead">시 · 도 조례 환경영향평가를 할지에 영향을 줍니다.</p>
       <div class="opts">${opt('pub', 'gov', '국가 · 지방자치단체', '다른 지자체 포함')}${opt('pub', 'pi', '공공기관', '「공공기관의 운영에 관한 법률」 (LH, 도로공사 등)')}${opt('pub', 'lpe', '지방공기업', '「지방공기업법」 (도시공사 등)')}${opt('pub', 'priv', '민간', '민간 사업자')}</div>
       ${note('공공 시행 + 소규모 대상이면 조례 평가는 빠집니다', '<p>국가 · 지자체 · 공공기관 · 지방공기업이 시행하는 사업이 <b class="hl">소규모 환경영향평가 대상이면 조례 평가를 하지 않습니다</b>.</p>', '환경영향평가법 제42조제1항 단서')}`,
-    auto: true, next: () => A.who === 'other' ? (A.road === 'forest' ? 'eia' : 'smode') : 'road',
+    auto: true, next: () => A.who === 'other' ? (A.road === 'forest' ? 'eia' : 'kind') : 'road',
   };
   S.road = {
     ph: 1, q: '도로 종류', ans: () => rd()[0],
@@ -232,7 +238,7 @@
       const list = roadList();
       return `<div class="kicker">${K1}</div><h2>어떤 도로인가요?</h2><p class="lead">${esc(whoLine())}가 시행할 수 있는 도로만 보여드립니다.</p>
       <div class="opts">${list.map(([k, sub]) => opt('road', k, ROADS[k][0], sub || '', ROADS[k][1])).join('')}</div>
-      ${A.who === 'other' ? note('임도 · 농어촌도로 · 사도', '<ul><li>임도는 제5호가 아니라 <b>제12호 나목</b>(노선 8km 이상, 공익용산지 4km 이상)으로 봅니다.</li><li>농어촌도로 · 사도는 제5호가 인용하는 도로(「도로법」 제2조제1호, 「국토계획법」 제2조제13호)가 아니어서 제5호로 보지 않고 소규모로 넘어갑니다. 도시 · 군계획시설로 결정됐다면 처음에서 도시 · 군계획시설사업을 고르세요.</li></ul>', '별표 3 제5호 · 제12호 나목') : ''}`;
+      ${A.who === 'other' ? note('임도 · 농어촌도로 · 사도', '<ul><li>임도는 제5호가 아니라 <b>제12호 나목</b>(노선 8km 이상, 공익용산지 4km 이상)으로 봅니다.</li><li>농어촌도로는 노선을 지정 · 공고하면 도로에 관한 <b class="hl">도시 · 군관리계획 결정과 실시계획 인가가 의제</b>됩니다 (「농어촌도로 정비법」 제12조제1항제6호). 그래서 「국토계획법」 도로로 보고 제5호 길이로 판단합니다.</li><li>사도는 제5호 해당 여부를 원문만으로 정할 수 없어, 같은 길이 기준으로 계산하되 "확인 필요"로 표시합니다.</li></ul>', '별표 3 제5호 · 제12호 나목') : ''}`;
     },
     auto: true, next: () => A.road === 'forest' ? 'forest' : (A.road === 'farm' || A.road === 'private') ? 'pub' : (A.road === 'hw' || isUcpRoad()) ? 'kind' : 'expu',
   };
@@ -252,8 +258,8 @@
   };
   S.route = {
     ph: 1, q: '노선 변경', ans: () => A.route === 'y' ? '노선이 바뀜 (신설로 봄)' : '노선 그대로',
-    html: () => `<div class="kicker">${K1}</div><h2>폭을 넓히면서 노선이 바뀌나요?</h2><p class="lead">노선을 바꾸면 비고 7에 따라 신설로 봅니다.</p>
-      <div class="opts cols2">${opt('route', 'y', '노선이 바뀌어요', '바뀌는 구간을 신설 길이로 봄')}${opt('route', 'n', '노선은 그대로예요', '제5호 길이에 들어가지 않음 → 소규모로')}</div>`,
+    html: () => `<div class="kicker">${K1}</div><h2>폭을 넓히면서 노선이 바뀌나요?</h2><p class="lead">노선을 바꾸면 비고 7에 따라 신설로 봅니다. 굽은 길을 펴는 <b>선형개량</b>도 노선이 바뀌는 것으로 보고 신설로 평가한 사례가 많습니다 (국도42호선 안흥~방림 등).</p>
+      <div class="opts cols2">${opt('route', 'y', '노선이 바뀌어요', '선형개량 포함. 바뀌는 구간을 신설 길이로 봄')}${opt('route', 'n', '노선은 그대로예요', '제5호 길이에 들어가지 않음 → 소규모로')}</div>`,
     auto: true, next: () => A.route === 'y' ? (noCond() ? 'span' : 'zone') : 'smode',
   };
   S.span = {
@@ -407,7 +413,7 @@
       if (ord && ord.st === 'yes') sub += (sub ? ' · ' : '') + '시 · 도 조례 환경영향평가 대상';
       const card = (no, t, tg, body, law) => `<div class="rcard"><h3><span class="no">${no}</span>${t} ${tg}</h3>${body}${law ? `<div class="law">근거: ${law}</div>` : ''}</div>`;
       let h = `<div class="kicker">결과</div><div class="verdict"><div class="lbl">종합 판정</div><div class="big">${st.yes ? '전략환경영향평가 대상 (계획 단계) · ' : ''}${big}</div>${sub ? `<div class="sub2">${sub}</div>` : ''}</div>`;
-      h += card(1, '사업 성격', is5() ? tag('제5호 도로', 'y') : A.road === 'forest' ? tag('임도 · 제12호', 'm') : tag('제5호 밖', 'n'),
+      h += card(1, '사업 성격', A.road === 'farm' ? tag('제5호 (의제)', 'm') : A.road === 'private' ? tag('확인 필요', 'c') : is5() ? tag('제5호 도로', 'y') : A.road === 'forest' ? tag('임도 · 제12호', 'm') : tag('제5호 밖', 'n'),
         `<div class="line">${esc(whoLine())} · ${esc(rd()[0])} (${rd()[1]})${A.expu && A.expu !== 'none' ? ' · ' + (A.expu === 'exp' ? '자동차전용도로' : '지하도로') : ''} · ${PUB[pubOf()] || '-'}${A.kind ? ' · ' + KIND[A.kind] : ''}</div>`, '별표 3 제5호 (「도로법」 제2조제1호, 「국토계획법」 제2조제13호), 비고 7');
       const tb = e.rows.length ? `<table class="calc"><tr><th>항목</th><th>계산</th><th style="text-align:right">수치</th><th>판정</th></tr>${e.rows.map(x => `<tr class="${x[2] >= 1 - 1e-9 ? 'hit' : ''}"><td>${x[0]}</td><td>${x[1]}</td><td class="n"><b>${n3(x[2])}</b></td><td>${x[2] >= 1 - 1e-9 ? tag('해당', 'y') : tag('미달', 'n')}</td></tr>`).join('')}</table>` : '';
       h += card(2, '환경영향평가', e.state === 'yes' ? tag('대상', 'y') : e.state === 'check' ? tag('확인 필요', 'c') : tag('대상 아님', 'n'),
@@ -552,5 +558,6 @@
     if (tab === 'small') retBar();
     if (cur === 'scad') { const box = $('#cadRes'); if (box) { box.innerHTML = cadSummary(); box.classList.add('got'); } const btn = document.querySelector('[data-act="next"]'); if (btn) btn.disabled = false; }
   });
+  window.ROAD_TEST = { A, SM, calcEIA, calcSmall, timing, calcStrat };
   draw();
 })();
